@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Build Prefecture Maps (Irregular Manual Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: "Comma-separated prefecture codes (blank = all 47)"
+        required: false
+        default: ""
+      buffer_km:
+        description: "Boundary overlap buffer in km"
+        required: false
+        default: "4.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-prefectures:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: prefecture-maps-build
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Geofabrik Japan PBF snapshot
+        id: pbf-cache
+        uses: actions/cache@v4
+        with:
+          path: tools/prefecture-maps/cache
+          key: geofabrik-japan-pbf-${{ github.run_number }}
+          restore-keys: |
+            geofabrik-japan-pbf-
+
+      - name: Install Osmium & Osmosis Mapsforge plugin
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osmium-tool osmosis python3 curl
+          mkdir -p ~/.openstreetmap/osmosis/plugins
+          # Install mapsforge-map-writer plugin for osmosis if not already bundled
+          WRITER_VER="0.25.0"
+          curl -fsSL -A "PathPocket-CI/1.0" \
+            "https://repo1.maven.org/maven2/org/mapsforge/mapsforge-map-writer/${WRITER_VER}/mapsforge-map-writer-${WRITER_VER}-jar-with-dependencies.jar" \
+            -o "$HOME/.openstreetmap/osmosis/plugins/mapsforge-map-writer-${WRITER_VER}.jar"
+
+      - name: Build buffered prefecture .map files and SHA256SUMS
+        run: |
+          ARGS="--cache-dir tools/prefecture-maps/cache --work-dir /tmp/pp-work --out-dir dist-prefectures --buffer-km ${{ inputs.buffer_km }}"
+          if [ -n "${{ inputs.codes }}" ]; then
+            ARGS="$ARGS --codes ${{ inputs.codes }}"
+          fi
+          python3 tools/prefecture-maps/build_prefectures.py $ARGS
+
+      - name: Publish rolling release & clean up old prefecture releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="prefectures-latest"
+          DATA_DATE=$(python3 -c "import json; print(json.load(open('dist-prefectures/manifest.json'))['data_date'])")
+          # Prune previous prefecture-split releases so old archives do not pile up
+          for OLD_TAG in $(gh release list --limit 30 --json tagName -q '.[].tagName' | grep '^prefectures-' || true); do
+            gh release delete "$OLD_TAG" --cleanup-tag --yes || true
+          done
+          cat > release-notes.md <<EOF
+          **Data Snapshot Date:** ${DATA_DATE}
+          **Update Policy:** Irregular manual updates (更新は不定期です).
+          **OSM License:** © OpenStreetMap contributors (ODbL 1.0)
+          **Boundary Buffer:** ${{ inputs.buffer_km }} km overlap for cross-border routing.
+          **Disaster Notice:** OSM データに基づく。公式の避難情報と併用すること。
+
+          Verify integrity with \`SHA256SUMS.txt\` before importing into PathPocket.
+          Keep screen on, set browser battery mode to "Unrestricted", use Wi-Fi, and reserve 2–3x free storage.
+          EOF
+          gh release create "$TAG" dist-prefectures/* \
+            --title "Japan Prefecture Maps (${DATA_DATE})" \
+            --notes-file release-notes.md

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+plugins {
+    id 'com.android.application'
+}
+
+def pathpocketSigningValue = { String name ->
+    def v = project.findProperty(name)
+    if (v == null) {
+        v = System.getenv(name)
+    }
+    return (v != null && v.toString().trim().length() > 0) ? v.toString().trim() : null
+}
+def releaseKeystorePath = pathpocketSigningValue('PATHPOCKET_KEYSTORE')
+def releaseKeystorePassword = pathpocketSigningValue('PATHPOCKET_KEYSTORE_PASSWORD')
+def releaseKeyAlias = pathpocketSigningValue('PATHPOCKET_KEY_ALIAS')
+def releaseKeyPassword = pathpocketSigningValue('PATHPOCKET_KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystorePath != null && releaseKeystorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null && file(releaseKeystorePath).isFile()
+
+android {
+    namespace 'io.github.drawerdev.pathpocket'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "io.github.drawerdev.pathpocket"
+        minSdk 19
+        targetSdk 36
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        coreLibraryDesugaringEnabled false
+    }
+
+    signingConfigs {
+        debug {
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig hasReleaseSigning ? signingConfigs.release : null
+        }
+    }
+
+    buildFeatures {
+        aidl true
+    }
+
+    lint {
+        // Using an API above minSdk without a version check (or outside a compat/ApiNN class) must stop the build.
+        error += ['NewApi']
+        abortOnError = true
+        // PropertyEscape only fires on local.properties, which each PC writes and git never sees.
+        warning += ['PropertyEscape']
+        // Back gestures on API 36 skip onBackPressed(). Kept as a warning until a compat/Api33Back
+        // path with OnBackInvokedCallback is added.
+        warning += ['GestureBackNavigation']
+    }
+
+    testOptions {
+        unitTests.all {
+            testLogging {
+                events 'passed', 'failed'
+                exceptionFormat 'full'
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
+    implementation 'org.mapsforge:mapsforge-themes:0.25.0'
+    implementation 'org.mapsforge:mapsforge-poi-android:0.25.0'
+
+    testImplementation 'junit:junit:4.13.2'
+}

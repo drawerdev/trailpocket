@@ -1,0 +1,30 @@
+PathPocket
+Copyright (C) 2026 drawerdev
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See the LICENSE file for the full text.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+-------------------------------------------------------------------------------
+Third-party components
+-------------------------------------------------------------------------------
+
+mapsforge 0.25.0
+  File:      org.mapsforge:mapsforge-map-android:0.25.0,
+             org.mapsforge:mapsforge-themes:0.25.0,
+             org.mapsforge:mapsforge-poi-android:0.25.0 (Maven Central)
+  Copyright: mapsforge.org
+  License:   GNU Lesser General Public License v3.0 (SPDX: LGPL-3.0-only)
+
+BRouter service interface
+  File:      app/src/main/aidl/btools/routingapp/IBRouterService.aidl
+  Note:      Interface declaration used to talk to a separately installed
+             BRouter app over local IPC. BRouter itself is not included.
+
+Map data
+  Map and POI files are not included in the app. Files prepared for this app
+  are built from OpenStreetMap data:
+  (C) OpenStreetMap contributors, Open Database License 1.0 (SPDX: ODbL-1.0)
