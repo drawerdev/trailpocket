@@ -35,6 +35,38 @@ public final class MapFileRouter {
     private static final double MAX_ROUTE_AIR_METERS = 15000.0;
     private static final int MAX_TILES = 36;
 
+    /**
+     * Extra heap the road graph and the search need for each road point already read, on top of
+     * the points themselves. Measured on a VFD 200 in Tokyo: about 180 bytes in all per point.
+     */
+    private static final long GRAPH_BYTES_PER_POINT = 200L;
+    /** Room kept for reading one more tile of map data (dense city tiles are a few MB). */
+    private static final long TILE_READ_RESERVE_BYTES = 8L * 1024L * 1024L;
+    /** Share of the maximum heap the routing may plan to fill, leaving room for drawing the map. */
+    private static final double HEAP_BUDGET_FRACTION = 0.85;
+
+    /** What the built-in router found. */
+    public static final class Result {
+        /** The route, or {@code null} when none was found. */
+        public final GpxCodec.GpxRoute route;
+        /**
+         * {@code true} when reading stopped early because the heap would not hold the whole
+         * area, so a failure may mean "too far for this device" rather than "no road".
+         */
+        public final boolean memoryLimited;
+
+        Result(GpxCodec.GpxRoute route, boolean memoryLimited) {
+            this.route = route;
+            this.memoryLimited = memoryLimited;
+        }
+
+        public boolean hasRoute() {
+            return route != null && !route.getTrackPoints().isEmpty();
+        }
+    }
+
+    private static final Result NONE = new Result(null, false);
+
     private static final class TileCandidate {
         final Tile tile;
         final double corridorDistMeters;
@@ -51,10 +83,14 @@ public final class MapFileRouter {
     /**
      * Calculates a road-following route using locally installed {@code .map} files.
      *
-     * @return calculated {@link GpxCodec.GpxRoute}, or {@code null} when out of range, no map
-     *         covers the area, or no connected road path exists
+     * <p>Reads tiles nearest the straight line first and stops reading when the road graph would
+     * not fit in the heap, then routes on what it has. A device with a small heap therefore gets
+     * a straight-line guide for a far destination instead of running out of memory.
+     *
+     * @return the outcome; its route is {@code null} when out of range, no map covers the area,
+     *         or no connected road path exists
      */
-    public static GpxCodec.GpxRoute calculateRoute(
+    public static Result calculateRoute(
             Context context,
             double startLat,
             double startLon,
@@ -65,25 +101,30 @@ public final class MapFileRouter {
         if (context == null
                 || !BookmarkItem.isValidCoordinate(startLat, startLon)
                 || !BookmarkItem.isValidCoordinate(endLat, endLon)) {
-            return null;
+            return NONE;
         }
         double airDist = GeoMath.haversineMeters(startLat, startLon, endLat, endLon);
         if (Double.isNaN(airDist) || airDist < MIN_ROUTE_AIR_METERS || airDist > MAX_ROUTE_AIR_METERS) {
-            return null;
+            return NONE;
         }
 
         List<File> mapFiles = StorageLocator.listFilesWithExtension(context, StorageLocator.DIR_MAPS, ".map");
         if (mapFiles.isEmpty()) {
-            return null;
+            return NONE;
         }
 
         List<Tile> tiles = collectCorridorTiles(startLat, startLon, endLat, endLon, airDist);
         if (tiles.isEmpty()) {
-            return null;
+            return NONE;
         }
 
+        Runtime rt = Runtime.getRuntime();
+        long heapBudget = (long) (rt.maxMemory() * HEAP_BUDGET_FRACTION);
+        boolean memoryLimited = false;
+        long roadPoints = 0L;
+
         List<RoadGraphRouter.RoadWay> roadWays = new ArrayList<RoadGraphRouter.RoadWay>(512);
-        for (int f = 0; f < mapFiles.size(); f++) {
+        for (int f = 0; f < mapFiles.size() && !memoryLimited; f++) {
             MapFile mapFile = null;
             try {
                 mapFile = new MapFile(mapFiles.get(f));
@@ -92,11 +133,18 @@ public final class MapFileRouter {
                     if (!mapFile.supportsTile(tile)) {
                         continue;
                     }
+                    if (!fitsHeap(rt, roadPoints, heapBudget)) {
+                        memoryLimited = true;
+                        break;
+                    }
                     MapReadResult res = mapFile.readMapData(tile);
                     if (res != null && res.ways != null) {
-                        extractRoadWays(res.ways, roadWays);
+                        roadPoints += extractRoadWays(res.ways, roadWays);
                     }
+                    res = null;
                 }
+            } catch (OutOfMemoryError e) {
+                memoryLimited = true;
             } catch (Throwable ignored) {
             } finally {
                 if (mapFile != null) {
@@ -109,9 +157,30 @@ public final class MapFileRouter {
         }
 
         if (roadWays.isEmpty()) {
-            return null;
+            return new Result(null, memoryLimited);
         }
-        return RoadGraphRouter.route(roadWays, startLat, startLon, endLat, endLon, vehicleMode, fast);
+        try {
+            GpxCodec.GpxRoute route = RoadGraphRouter.route(
+                    roadWays, startLat, startLon, endLat, endLon, vehicleMode, fast);
+            return new Result(route, memoryLimited);
+        } catch (OutOfMemoryError e) {
+            // Last resort: the graph is unreachable once route() has thrown, so the heap recovers.
+            return new Result(null, true);
+        }
+    }
+
+    /**
+     * Whether the heap can take one more tile and still build the graph for every road point read
+     * so far.
+     */
+    static boolean fitsHeap(Runtime rt, long roadPoints, long heapBudget) {
+        long used = rt.totalMemory() - rt.freeMemory();
+        return fitsHeap(used, roadPoints, heapBudget);
+    }
+
+    static boolean fitsHeap(long usedBytes, long roadPoints, long heapBudget) {
+        long planned = usedBytes + roadPoints * GRAPH_BYTES_PER_POINT + TILE_READ_RESERVE_BYTES;
+        return planned <= heapBudget;
     }
 
     private static List<Tile> collectCorridorTiles(
@@ -149,14 +218,14 @@ public final class MapFileRouter {
             }
         }
 
-        if (candidates.size() > MAX_TILES) {
-            Collections.sort(candidates, new Comparator<TileCandidate>() {
-                @Override
-                public int compare(TileCandidate a, TileCandidate b) {
-                    return Double.compare(a.corridorDistMeters, b.corridorDistMeters);
-                }
-            });
-        }
+        // Nearest the straight line first: when the heap budget stops reading early, the tiles
+        // most likely to hold the route are already in.
+        Collections.sort(candidates, new Comparator<TileCandidate>() {
+            @Override
+            public int compare(TileCandidate a, TileCandidate b) {
+                return Double.compare(a.corridorDistMeters, b.corridorDistMeters);
+            }
+        });
 
         int count = Math.min(MAX_TILES, candidates.size());
         List<Tile> selected = new ArrayList<Tile>(count);
@@ -166,7 +235,9 @@ public final class MapFileRouter {
         return selected;
     }
 
-    private static void extractRoadWays(List<Way> ways, List<RoadGraphRouter.RoadWay> out) {
+    /** @return the number of road points added */
+    private static int extractRoadWays(List<Way> ways, List<RoadGraphRouter.RoadWay> out) {
+        int added = 0;
         for (int i = 0; i < ways.size(); i++) {
             Way way = ways.get(i);
             if (way == null || way.latLongs == null || way.tags == null || way.tags.isEmpty()) {
@@ -215,8 +286,10 @@ public final class MapFileRouter {
                     pairs[k * 2 + 1] = pt.longitude;
                 }
                 out.add(new RoadGraphRouter.RoadWay(pairs, highway, name, oneway, access, foot, bicycle));
+                added += ring.length;
             }
         }
+        return added;
     }
 
     private static int clampTile(int tile, int maxTile) {

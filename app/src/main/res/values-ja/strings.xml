@@ -47,6 +47,7 @@
     <string name="route_calculating">経路を計算中…</string>
     <string name="route_recalculating">経路を再計算中…</string>
     <string name="route_builtin_failed">地図の道から経路を作れなかったため、直線ガイドを表示</string>
+    <string name="route_builtin_memory">この端末のメモリでは遠すぎて経路を作れないため、直線ガイドを表示</string>
     <string name="route_too_far_warning">直線距離が80km超のため計算に時間がかかる場合があります。</string>
     <string name="route_too_large_error">経路データが大きすぎます。より近い目的地を指定してください。</string>
     <string name="route_error_detail">経路計算エラー: %1$s</string>

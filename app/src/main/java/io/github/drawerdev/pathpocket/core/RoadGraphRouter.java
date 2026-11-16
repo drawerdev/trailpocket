@@ -17,7 +17,6 @@ import java.util.Map;
 public final class RoadGraphRouter {
 
     private static final double MAX_SNAP_DISTANCE_METERS = 350.0;
-    private static final int MAX_ASTAR_EXPANSIONS = 25000;
     private static final double HEURISTIC_MIN_FACTOR = 0.80;
 
     /**
@@ -235,7 +234,7 @@ public final class RoadGraphRouter {
      * {@code (endLat, endLon)} using A*.
      *
      * @return a {@link GpxCodec.GpxRoute} with track points and synthesized turn cues, or {@code null}
-     *         if no connected road route exists within snap/expansion limits
+     *         if no connected road route exists within the snap limit
      */
     public static GpxCodec.GpxRoute route(
             List<RoadWay> ways,
@@ -326,8 +325,11 @@ public final class RoadGraphRouter {
             double hStart = GeoMath.haversineMeters(startPt[0], startPt[1], endLat, endLon) * HEURISTIC_MIN_FACTOR;
             open.push(startNode, hStart);
 
+            // No cap on expansions: the graph is already built and in memory, and each node is
+            // expanded at most once, so the search is bounded by its size. A cap of 25,000 used
+            // to end searches in Tokyo from about 5 km (220,000 road points at 6 km), although the
+            // route was there; searching the whole graph took about 0.1 s more on a PC.
             boolean found = false;
-            int expansions = 0;
             while (!open.isEmpty()) {
                 int current = open.popNode();
                 if (closed[current]) {
@@ -338,10 +340,6 @@ public final class RoadGraphRouter {
                     break;
                 }
                 closed[current] = true;
-                expansions++;
-                if (expansions > MAX_ASTAR_EXPANSIONS) {
-                    break;
-                }
 
                 List<Edge> edges = adj.get(current);
                 double gCurrent = gScore[current];

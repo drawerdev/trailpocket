@@ -129,6 +129,7 @@
 1. **3段階オフライン経路探索 (`NavigationSession.java`, `MapFileRouter.java`, `core/RoadGraphRouter.java`)**:
    - **第1優先**: 外部 BRouter アプリ（`btools.routingapp`）が導入済みかつ `.rd5` データがある場合は AIDL IPC で長距離・標高対応ルートを算出。
    - **第2優先（別アプリ不要・標準動作）**: 内蔵道路ルーター（`MapFileRouter` + `RoadGraphRouter`）が `.map` 内の道路ネットワーク（Zoom 14、直線最大 15km）から直接 A* アルゴリズムで徒歩・自転車の道沿いルートと右左折指示（`TurnCue`・道路名付き）を算出。
+     - メモリの歯止め: 直線に近いタイルから読み、「使用中のヒープ＋読んだ道の点 × 200 バイト＋次のタイル 8 MB」がヒープ上限の 85% を超えそうなら読むのをやめ、読んだ分で探す。見つからなければ「この端末のメモリでは遠すぎて経路を作れない」と出して直線ガイドにする。探索の回数に上限は無い（道の網はすでに全部メモリにあるため）。
    - **第3優先（フォールバック）**: 直線コンパスガイド。
 2. **ナビゲーション＆ GPX トラック機能 (`NavigationEngine.java`, `GpxCodec.java`)**:
    - 画面回転やバックグラウンド移行でも途切れない `NavigationForegroundService` 連携。

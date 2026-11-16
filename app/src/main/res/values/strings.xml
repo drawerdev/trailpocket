@@ -47,6 +47,7 @@
     <string name="route_calculating">Calculating route…</string>
     <string name="route_recalculating">Recalculating…</string>
     <string name="route_builtin_failed">No road route found in the map; showing a straight-line guide.</string>
+    <string name="route_builtin_memory">Too far to route with this device\'s memory; showing a straight-line guide.</string>
     <string name="route_too_far_warning">Distance exceeds 80 km; offline routing may time out.</string>
     <string name="route_too_large_error">Route is too large for IPC. Try a closer destination.</string>
     <string name="route_error_detail">Routing failed: %1$s</string>

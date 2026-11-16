@@ -759,10 +759,10 @@ public final class NavigationSession {
                     }
                 }
 
-                GpxCodec.GpxRoute builtinRoute = MapFileRouter.calculateRoute(
+                MapFileRouter.Result builtin = MapFileRouter.calculateRoute(
                         appContext, startLat, startLon, destLat, destLon, mode, fast);
-                if (builtinRoute != null && !builtinRoute.getTrackPoints().isEmpty()) {
-                    onRouteCalcSuccess(gen, builtinRoute, false, false, null, false);
+                if (builtin.hasRoute()) {
+                    onRouteCalcSuccess(gen, builtin.route, false, false, null, false);
                     return;
                 }
 
@@ -775,7 +775,8 @@ public final class NavigationSession {
                 } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
                     // The built-in router (no extra app needed) is what failed here: say so,
                     // rather than blame BRouter, which is optional.
-                    err = appContext.getString(R.string.route_builtin_failed);
+                    err = appContext.getString(builtin.memoryLimited
+                            ? R.string.route_builtin_memory : R.string.route_builtin_failed);
                 } else if (result != null && result.error != null && !result.error.isEmpty()) {
                     err = result.error;
                 } else {
@@ -846,12 +847,14 @@ public final class NavigationSession {
                         }
                     }
                 }
+                boolean builtinMemoryLimited = false;
                 if (parsedTmp == null) {
-                    GpxCodec.GpxRoute builtinRoute = MapFileRouter.calculateRoute(
+                    MapFileRouter.Result builtin = MapFileRouter.calculateRoute(
                             appContext, lat, lon, destLat, destLon, mode, fast);
-                    if (builtinRoute != null && !builtinRoute.getTrackPoints().isEmpty()) {
-                        parsedTmp = builtinRoute;
+                    if (builtin.hasRoute()) {
+                        parsedTmp = builtin.route;
                     }
+                    builtinMemoryLimited = builtin.memoryLimited;
                 }
                 if (parsedTmp == null && errTmp == null) {
                     if (result != null && result.tooLarge) {
@@ -859,7 +862,8 @@ public final class NavigationSession {
                     } else if (result != null && result.error != null && !result.error.isEmpty()) {
                         errTmp = result.error;
                     } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
-                        errTmp = appContext.getString(R.string.route_builtin_failed);
+                        errTmp = appContext.getString(builtinMemoryLimited
+                                ? R.string.route_builtin_memory : R.string.route_builtin_failed);
                     }
                 }
                 final GpxCodec.GpxRoute parsed = parsedTmp;
