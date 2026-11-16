@@ -25,7 +25,9 @@ public class SvgIconCacheTest {
                 SvgIconCache.ICON_CHEVRON_DOWN,
                 SvgIconCache.ICON_CHEVRON_UP,
                 SvgIconCache.ICON_WALK,
-                SvgIconCache.ICON_BIKE
+                SvgIconCache.ICON_BIKE,
+                SvgIconCache.ICON_VOICE_ON,
+                SvgIconCache.ICON_VOICE_OFF
         };
         for (int i = 0; i < icons.length; i++) {
             String svg = SvgIconCache.buildSvgDocument(icons[i], 0xFF202124, 0xFFD93025);

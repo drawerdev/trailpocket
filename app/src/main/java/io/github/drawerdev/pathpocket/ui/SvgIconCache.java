@@ -34,6 +34,8 @@ public final class SvgIconCache {
     public static final String ICON_CHEVRON_UP = "chevron_up";
     public static final String ICON_WALK = "walk";
     public static final String ICON_BIKE = "bike";
+    public static final String ICON_VOICE_ON = "voice_on";
+    public static final String ICON_VOICE_OFF = "voice_off";
 
     private static final int MAX_CACHED_BITMAPS = 64;
     private static final LruCache<String, Bitmap> BITMAP_CACHE =
@@ -170,6 +172,13 @@ public final class SvgIconCache {
             return "<circle stroke=\"" + color + "\" cx=\"5.5\" cy=\"16.5\" r=\"3.5\"/>"
                     + "<circle stroke=\"" + color + "\" cx=\"18.5\" cy=\"16.5\" r=\"3.5\"/>"
                     + "<path stroke=\"" + color + "\" d=\"M5.5 16.5L10 9.5H15L18.5 16.5M10 9.5L13 16.5H5.5M15 9.5L16 6.5H18.5M8.5 6.5H11\"/>";
+        }
+        if (ICON_VOICE_ON.equals(iconName) || ICON_VOICE_OFF.equals(iconName)) {
+            String speaker = "<path stroke=\"" + color + "\" d=\"M4 9.5H8L13 5V19L8 14.5H4Z\"/>";
+            if (ICON_VOICE_ON.equals(iconName)) {
+                return speaker + "<path stroke=\"" + color + "\" d=\"M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11\"/>";
+            }
+            return speaker + "<path stroke=\"" + color + "\" d=\"M16.5 9.5L21 14.5M21 9.5L16.5 14.5\"/>";
         }
         return null;
     }

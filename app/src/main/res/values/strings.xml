@@ -46,7 +46,7 @@
     <string name="route_summary_format">%1$s (%2$s)</string>
     <string name="route_calculating">Calculating route…</string>
     <string name="route_recalculating">Recalculating…</string>
-    <string name="route_brouter_missing">BRouter not installed. Showing direct guide.</string>
+    <string name="route_builtin_failed">No road route found in the map; showing a straight-line guide.</string>
     <string name="route_too_far_warning">Distance exceeds 80 km; offline routing may time out.</string>
     <string name="route_too_large_error">Route is too large for IPC. Try a closer destination.</string>
     <string name="route_error_detail">Routing failed: %1$s</string>
@@ -200,6 +200,10 @@
 
     <string name="title_settings">Settings</string>
     <string name="pref_voice_guidance">Voice guidance (TTS)</string>
+    <string name="voice_turn_off">Turn voice guidance off</string>
+    <string name="voice_turn_on">Turn voice guidance on</string>
+    <string name="voice_now_off">Voice guidance off</string>
+    <string name="voice_now_on">Voice guidance on</string>
     <string name="pref_theme_title">Map &amp; UI Theme</string>
     <string name="pref_theme_light">Daylight (Light)</string>
     <string name="pref_theme_dark">Night (Dark)</string>

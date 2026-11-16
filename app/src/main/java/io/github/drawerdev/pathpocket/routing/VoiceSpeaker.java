@@ -112,6 +112,17 @@ public final class VoiceSpeaker implements TextToSpeech.OnInitListener {
         }
     }
 
+    /** Stops what is being said now and drops anything waiting to be said. */
+    public synchronized void stop() {
+        pendingText = null;
+        if (tts != null) {
+            try {
+                tts.stop();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     public synchronized void shutdown() {
         shutdownRequested = true;
         ready = false;

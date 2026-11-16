@@ -773,7 +773,9 @@ public final class NavigationSession {
                 } else if (parseError != null && !parseError.isEmpty()) {
                     err = parseError;
                 } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
-                    err = appContext.getString(R.string.route_brouter_missing);
+                    // The built-in router (no extra app needed) is what failed here: say so,
+                    // rather than blame BRouter, which is optional.
+                    err = appContext.getString(R.string.route_builtin_failed);
                 } else if (result != null && result.error != null && !result.error.isEmpty()) {
                     err = result.error;
                 } else {
@@ -857,7 +859,7 @@ public final class NavigationSession {
                     } else if (result != null && result.error != null && !result.error.isEmpty()) {
                         errTmp = result.error;
                     } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
-                        errTmp = appContext.getString(R.string.route_brouter_missing);
+                        errTmp = appContext.getString(R.string.route_builtin_failed);
                     }
                 }
                 final GpxCodec.GpxRoute parsed = parsedTmp;
@@ -913,6 +915,21 @@ public final class NavigationSession {
         followLocation = true;
         NavigationForegroundService.start(appContext, selName);
         refreshLocationTracking();
+    }
+
+    /**
+     * Switches spoken guidance on or off (the same setting as in Settings). Off also silences what
+     * is being said now; on during navigation gets the speaker ready for the next prompt.
+     */
+    public synchronized void setVoiceGuidanceEnabled(boolean enabled) {
+        AppPrefs.setVoiceGuidanceEnabled(appContext, enabled);
+        if (!enabled) {
+            if (voiceSpeaker != null) {
+                voiceSpeaker.stop();
+            }
+        } else if (engine.isActive()) {
+            ensureVoiceSpeakerLocked();
+        }
     }
 
     public synchronized void stopNavigation(Context context, boolean saveRecordedTrack) {

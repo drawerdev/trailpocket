@@ -154,6 +154,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private ImageButton btnTouchLock;
     private Button btnUnlockTouch;
     private ImageButton btnCompass;
+    private ImageButton btnVoice;
     private ImageButton btnZoomIn;
     private ImageButton btnZoomOut;
     private ImageButton btnMyLocation;
@@ -445,6 +446,17 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnTouchLock = (ImageButton) findViewById(R.id.btn_touch_lock);
         btnUnlockTouch = (Button) findViewById(R.id.btn_unlock_touch);
         btnCompass = (ImageButton) findViewById(R.id.btn_compass);
+        btnVoice = (ImageButton) findViewById(R.id.btn_voice);
+        btnVoice.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean on = !AppPrefs.isVoiceGuidanceEnabled(MainActivity.this);
+                navSession.setVoiceGuidanceEnabled(on);
+                updateVoiceButtonUi();
+                Toast.makeText(MainActivity.this, on ? R.string.voice_now_on : R.string.voice_now_off,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
         btnZoomIn = (ImageButton) findViewById(R.id.btn_zoom_in);
         btnZoomOut = (ImageButton) findViewById(R.id.btn_zoom_out);
         btnMyLocation = (ImageButton) findViewById(R.id.btn_my_location);
@@ -886,6 +898,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             findViewById(R.id.btn_zoom_out).setVisibility(View.GONE);
             int smallSize = Math.round(28f * dm.density);
             shrinkSquareControl(findViewById(R.id.btn_compass), smallSize);
+            shrinkSquareControl(btnVoice, smallSize);
             shrinkSquareControl(findViewById(R.id.btn_my_location), smallSize);
             shrinkSquareControl(btnTouchLock, smallSize);
             View topInner = findViewById(R.id.top_container);
@@ -903,7 +916,33 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
     }
 
+    /**
+     * The voice switch is shown while a route or navigation is on screen, where guidance speaks
+     * or is about to. It shows the current state: a speaker with waves when on, crossed when off.
+     */
+    private void updateVoiceButtonUi() {
+        if (btnVoice == null) {
+            return;
+        }
+        GpxCodec.GpxRoute route = navSession.getPreviewRoute();
+        boolean hasRoute = route != null && route.getTrackPoints().size() >= 2;
+        // A straight-line guide (no road route) also speaks, on arrival.
+        boolean show = navSession.isNavActive()
+                || (navSession.hasSelection() && (hasRoute || navSession.isPreviewDirectRoute()));
+        btnVoice.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) {
+            return;
+        }
+        boolean on = AppPrefs.isVoiceGuidanceEnabled(this);
+        boolean eink = AppPrefs.isEinkTheme(this);
+        int color = getResources().getColor(eink ? R.color.pp_eink_fg
+                : (on ? R.color.pp_text_primary : R.color.pp_danger));
+        SvgIconCache.apply(btnVoice, on ? SvgIconCache.ICON_VOICE_ON : SvgIconCache.ICON_VOICE_OFF, 18f, color);
+        btnVoice.setContentDescription(getString(on ? R.string.voice_turn_off : R.string.voice_turn_on));
+    }
+
     private void applySheetState() {
+        updateVoiceButtonUi();
         boolean visible = navSession.hasSelection();
         bottomSheetScroll.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) {
@@ -1347,6 +1386,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         SvgIconCache.apply(btnSpotlightClear, SvgIconCache.ICON_CLOSE, 14f, iconSecondaryColor);
         SvgIconCache.apply(btnTouchLock, SvgIconCache.ICON_LOCK, 15f, iconPrimaryColor);
         SvgIconCache.applyCompass(btnCompass, 19f, iconPrimaryColor, northNeedleColor);
+        btnVoice.setBackgroundResource(ctrlBg);
+        updateVoiceButtonUi();
         SvgIconCache.apply(btnZoomIn, SvgIconCache.ICON_ZOOM_IN, 17f, iconPrimaryColor);
         SvgIconCache.apply(btnZoomOut, SvgIconCache.ICON_ZOOM_OUT, 17f, iconPrimaryColor);
         SvgIconCache.apply(btnMyLocation, SvgIconCache.ICON_MY_LOCATION, 20f, accentPrimaryColor);

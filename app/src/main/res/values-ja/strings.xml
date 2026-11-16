@@ -46,7 +46,7 @@
     <string name="route_summary_format">%1$s（約 %2$s）</string>
     <string name="route_calculating">経路を計算中…</string>
     <string name="route_recalculating">経路を再計算中…</string>
-    <string name="route_brouter_missing">BRouter 未導入のため直線ガイドを表示</string>
+    <string name="route_builtin_failed">地図の道から経路を作れなかったため、直線ガイドを表示</string>
     <string name="route_too_far_warning">直線距離が80km超のため計算に時間がかかる場合があります。</string>
     <string name="route_too_large_error">経路データが大きすぎます。より近い目的地を指定してください。</string>
     <string name="route_error_detail">経路計算エラー: %1$s</string>
@@ -197,6 +197,10 @@
 
     <string name="title_settings">設定</string>
     <string name="pref_voice_guidance">音声案内 (TTS)</string>
+    <string name="voice_turn_off">音声案内をオフにする</string>
+    <string name="voice_turn_on">音声案内をオンにする</string>
+    <string name="voice_now_off">音声案内: オフ</string>
+    <string name="voice_now_on">音声案内: オン</string>
     <string name="pref_theme_title">地図・画面テーマ</string>
     <string name="pref_theme_light">標準（ライト）</string>
     <string name="pref_theme_dark">夜間（ダーク）</string>
