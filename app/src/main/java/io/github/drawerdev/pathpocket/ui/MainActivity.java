@@ -66,6 +66,7 @@ import io.github.drawerdev.pathpocket.core.GpxCodec;
 import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.LocationStatus;
+import io.github.drawerdev.pathpocket.core.Origin;
 import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
@@ -1204,30 +1205,54 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         return "";
     }
 
+    /**
+     * Where search, distances and routes start from (see {@link Origin}).
+     *
+     * @param mapWhenMoved use the map center while the user has moved the map by hand (search
+     *                     looks around what is on screen); distances and routes start from the
+     *                     position even then, since the user may have moved the map to the goal
+     */
+    private Origin currentOrigin(boolean mapWhenMoved) {
+        LatLong center = mapController != null ? mapController.getCenter() : null;
+        return Origin.decide(
+                navSession.hasManualAnchor(), navSession.getAnchorLat(), navSession.getAnchorLon(),
+                !mapWhenMoved || navSession.isFollowLocation(),
+                navSession.hasLastKnownLocation(), navSession.isManualFix(),
+                navSession.getLastKnownLat(), navSession.getLastKnownLon(), navSession.getLastLocElapsedMs(),
+                center != null, center != null ? center.latitude : 0.0, center != null ? center.longitude : 0.0,
+                SystemClock.elapsedRealtime());
+    }
+
     private double[] getSearchOriginLatLon() {
-        if (navSession.hasManualAnchor()) {
-            return new double[] { navSession.getAnchorLat(), navSession.getAnchorLon() };
+        Origin origin = currentOrigin(true);
+        if (origin.kind == Origin.NONE) {
+            return new double[] { AppPrefs.getLastLat(this), AppPrefs.getLastLon(this) };
         }
-        if (!navSession.isFollowLocation() || !navSession.hasLastKnownLocation()) {
-            LatLong center = mapController != null ? mapController.getCenter() : null;
-            if (center != null) {
-                return new double[] { center.latitude, center.longitude };
-            }
-        }
-        if (navSession.hasLastKnownLocation()) {
-            return new double[] { navSession.getLastKnownLat(), navSession.getLastKnownLon() };
-        }
-        return new double[] { AppPrefs.getLastLat(this), AppPrefs.getLastLon(this) };
+        return new double[] { origin.lat, origin.lon };
     }
 
     private String getSearchOriginLabel() {
-        if (navSession.hasManualAnchor()) {
-            return getString(R.string.origin_anchor);
+        Origin origin = currentOrigin(true);
+        switch (origin.kind) {
+            case Origin.ANCHOR:
+                return getString(R.string.origin_anchor);
+            case Origin.CURRENT:
+                return getString(R.string.origin_gps);
+            case Origin.MANUAL:
+                return getString(R.string.origin_manual);
+            case Origin.OLD:
+                return getString(R.string.origin_old, formatOriginAge(origin.ageMs));
+            default:
+                return getString(R.string.origin_map_center);
         }
-        if (navSession.isFollowLocation() && navSession.hasLastKnownLocation()) {
-            return getString(navSession.isManualFix() ? R.string.origin_manual : R.string.origin_gps);
+    }
+
+    /** "49 minutes ago", or "an unknown time ago" for a fix without a usable time. */
+    private String formatOriginAge(long ageMs) {
+        if (ageMs == LocationFreshness.AGE_UNKNOWN) {
+            return getString(R.string.origin_age_unknown);
         }
-        return getString(R.string.origin_map_center);
+        return formatLocationAge(ageMs);
     }
 
     private void openSearch(String category) {
@@ -1837,33 +1862,31 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         double sLat = navSession.getSelLat();
         double sLon = navSession.getSelLon();
         String baseLine;
-        if (navSession.hasManualAnchor()) {
-            double dist = GeoMath.haversineMeters(
-                    navSession.getAnchorLat(), navSession.getAnchorLon(), sLat, sLon);
-            double bearing = GeoMath.bearingDegrees(
-                    navSession.getAnchorLat(), navSession.getAnchorLon(), sLat, sLon);
-            String distStr = GeoMath.formatDistance(dist, japanese);
-            String card = GeoMath.formatBearingCardinal(bearing, japanese);
-            baseLine = getString(R.string.distance_from_anchor, distStr + " (" + card + ")");
-        } else if (navSession.hasLastKnownLocation()) {
-            double dist = GeoMath.haversineMeters(
-                    navSession.getLastKnownLat(), navSession.getLastKnownLon(), sLat, sLon);
-            double bearing = GeoMath.bearingDegrees(
-                    navSession.getLastKnownLat(), navSession.getLastKnownLon(), sLat, sLon);
-            String distStr = GeoMath.formatDistance(dist, japanese);
-            String card = GeoMath.formatBearingCardinal(bearing, japanese);
-            baseLine = getString(navSession.isManualFix() ? R.string.distance_from_manual : R.string.distance_from_here,
-                    distStr + " (" + card + ")");
+        Origin origin = currentOrigin(false);
+        double dist = origin.kind == Origin.NONE ? Double.NaN
+                : GeoMath.haversineMeters(origin.lat, origin.lon, sLat, sLon);
+        if (Double.isNaN(dist) || (origin.kind == Origin.MAP_CENTER && dist < 15.0)) {
+            baseLine = String.format(Locale.US, "%.5f, %.5f", sLat, sLon);
         } else {
-            LatLong center = mapController != null ? mapController.getCenter() : null;
-            if (center != null && GeoMath.haversineMeters(center.latitude, center.longitude, sLat, sLon) >= 15.0) {
-                double dist = GeoMath.haversineMeters(center.latitude, center.longitude, sLat, sLon);
-                double bearing = GeoMath.bearingDegrees(center.latitude, center.longitude, sLat, sLon);
-                String distStr = GeoMath.formatDistance(dist, japanese);
-                String card = GeoMath.formatBearingCardinal(bearing, japanese);
-                baseLine = getString(R.string.distance_from_anchor, distStr + " (" + card + ")");
-            } else {
-                baseLine = String.format(Locale.US, "%.5f, %.5f", sLat, sLon);
+            double bearing = GeoMath.bearingDegrees(origin.lat, origin.lon, sLat, sLon);
+            String where = GeoMath.formatDistance(dist, japanese) + " ("
+                    + GeoMath.formatBearingCardinal(bearing, japanese) + ")";
+            switch (origin.kind) {
+                case Origin.ANCHOR:
+                    baseLine = getString(R.string.distance_from_anchor, where);
+                    break;
+                case Origin.CURRENT:
+                    baseLine = getString(R.string.distance_from_here, where);
+                    break;
+                case Origin.MANUAL:
+                    baseLine = getString(R.string.distance_from_manual, where);
+                    break;
+                case Origin.OLD:
+                    baseLine = getString(R.string.distance_from_old, formatOriginAge(origin.ageMs), where);
+                    break;
+                default:
+                    baseLine = getString(R.string.distance_from_center, where);
+                    break;
             }
         }
         if (activeSelectionExtra != null && !activeSelectionExtra.isEmpty()) {
@@ -1922,23 +1945,13 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         if (!navSession.hasSelection()) {
             return;
         }
-        double startLat;
-        double startLon;
-        if (navSession.hasManualAnchor()) {
-            startLat = navSession.getAnchorLat();
-            startLon = navSession.getAnchorLon();
-        } else if (navSession.hasLastKnownLocation()) {
-            startLat = navSession.getLastKnownLat();
-            startLon = navSession.getLastKnownLon();
-        } else {
-            LatLong center = mapController.getCenter();
-            if (center == null) {
-                Toast.makeText(this, R.string.location_permission_needed, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            startLat = center.latitude;
-            startLon = center.longitude;
+        Origin origin = currentOrigin(false);
+        if (origin.kind == Origin.NONE) {
+            Toast.makeText(this, R.string.location_permission_needed, Toast.LENGTH_SHORT).show();
+            return;
         }
+        double startLat = origin.lat;
+        double startLon = origin.lon;
 
         double sLat = navSession.getSelLat();
         double sLon = navSession.getSelLon();

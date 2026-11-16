@@ -42,6 +42,7 @@ import io.github.drawerdev.pathpocket.core.FixSelector;
 import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.LocationStatus;
+import io.github.drawerdev.pathpocket.core.TrackRecordPolicy;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
@@ -534,7 +535,7 @@ public final class NavigationSession {
             activeGen = routeGeneration;
             if (engine.isActive()) {
                 boolean voiceJa = voiceSpeaker != null && voiceSpeaker.isJapaneseVoiceUsed();
-                update = engine.onLocation(lat, lon, ele, elapsedMs, utcMs, voiceJa, record);
+                update = engine.onLocation(lat, lon, acc, ele, elapsedMs, utcMs, voiceJa, record);
                 latestNavUpdate = update;
 
                 if (update.speakNow && AppPrefs.isVoiceGuidanceEnabled(appContext)) {
@@ -667,23 +668,20 @@ public final class NavigationSession {
     }
 
     private void recordStandalonePointLocked(double lat, double lon, double ele, float acc, long utcMs) {
-        if (standaloneRecordedTrack.isEmpty()) {
-            if (acc <= 120f) {
-                standaloneRecordedTrack.add(new double[] { lat, lon, ele, (double) utcMs });
-                updateStandaloneNotificationLocked();
-            }
+        boolean first = standaloneRecordedTrack.isEmpty();
+        double step = Double.NaN;
+        if (!first) {
+            double[] last = standaloneRecordedTrack.get(standaloneRecordedTrack.size() - 1);
+            step = GeoMath.haversineMeters(last[0], last[1], lat, lon);
+        }
+        if (!TrackRecordPolicy.shouldRecord(first, acc, step)) {
             return;
         }
-        if (acc > 80f) {
-            return;
-        }
-        double[] last = standaloneRecordedTrack.get(standaloneRecordedTrack.size() - 1);
-        double step = GeoMath.haversineMeters(last[0], last[1], lat, lon);
-        if (step >= 5.0) {
+        if (!first) {
             standaloneRecordedDistanceMeters += step;
-            standaloneRecordedTrack.add(new double[] { lat, lon, ele, (double) utcMs });
-            updateStandaloneNotificationLocked();
         }
+        standaloneRecordedTrack.add(new double[] { lat, lon, ele, (double) utcMs });
+        updateStandaloneNotificationLocked();
     }
 
     private void updateStandaloneNotificationLocked() {

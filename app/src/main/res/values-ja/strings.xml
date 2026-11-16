@@ -250,6 +250,10 @@
     <string name="origin_gps">現在地</string>
     <string name="origin_anchor">基準点</string>
     <string name="origin_map_center">画面中央</string>
+    <string name="origin_old">%1$sの位置</string>
+    <string name="origin_age_unknown">いつか分からない時</string>
+    <string name="distance_from_old">%1$sの位置から %2$s</string>
+    <string name="distance_from_center">画面中央から %1$s</string>
     <string name="spotlight_searching_fmt">%1$sを検索中…（%2$sから半径%3$s）</string>
     <string name="spotlight_banner_scope_fmt">%1$s: %2$d件（%3$sから%4$s圏内）</string>
     <string name="search_in_progress_scope">周辺（半径 2km〜10km）を検索中…</string>

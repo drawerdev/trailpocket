@@ -107,6 +107,88 @@ public class NavigationEngineTest {
         assertFalse(engine.isActive());
     }
 
+    private static NavigationEngine.NavUpdate at(NavigationEngine engine, double lat, double lon,
+            float accM, long nowMs) {
+        return engine.onLocation(lat, lon, accM, 0.0, nowMs, nowMs, false, true);
+    }
+
+    @Test
+    public void roughFixDoesNotArrive() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+        // Right on the destination, but only to within 150 m: navigation must not end.
+        assertFalse(at(engine, 0.01, 0.0, 150f, 100_000L).arrived);
+        assertTrue(engine.isActive());
+        assertTrue(at(engine, 0.01, 0.0, 10f, 101_000L).arrived);
+    }
+
+    @Test
+    public void roughFixDoesNotArriveOnDirectGuide() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startDirect(0.01, 0.0);
+        assertFalse(at(engine, 0.01, 0.0, 120f, 100_000L).arrived);
+        assertTrue(at(engine, 0.01, 0.0, 30f, 101_000L).arrived);
+    }
+
+    @Test
+    public void roughFixDoesNotMoveProgressOn() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+        NavigationEngine.NavUpdate start = at(engine, 0.001, 0.0, 5f, 100_000L);
+        // A rough fix far ahead along the route: the index stays.
+        NavigationEngine.NavUpdate rough = at(engine, 0.006, 0.0, 90f, 101_000L);
+        assertEquals(start.nearestTrackIndex, rough.nearestTrackIndex);
+        // A sharp fix there moves it on.
+        NavigationEngine.NavUpdate sharp = at(engine, 0.006, 0.0, 8f, 102_000L);
+        assertTrue(sharp.nearestTrackIndex > start.nearestTrackIndex);
+    }
+
+    @Test
+    public void roughFixNeitherStartsNorResetsOffRouteTimer() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+        double offLon = 0.0006; // ~67 m east of the route
+        // 150 m fixes far off the route: not judged at all.
+        assertFalse(at(engine, 0.002, 0.003, 150f, 100_000L).offRoute);
+        assertFalse(at(engine, 0.002, 0.003, 150f, 110_000L).shouldReroute);
+        // Sharp fixes start the timer; a rough one in between does not reset it.
+        assertFalse(at(engine, 0.002, offLon, 5f, 120_000L).shouldReroute);
+        assertFalse(at(engine, 0.002, 0.0, 150f, 123_000L).shouldReroute);
+        assertTrue(at(engine, 0.002, offLon, 5f, 125_000L).shouldReroute);
+    }
+
+    @Test
+    public void offRouteMarginGrowsWithAccuracy() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+        double offLon = 0.0006; // ~67 m east of the route
+        // With 50 m accuracy the margin is 75 m: 67 m off is not off route.
+        assertFalse(at(engine, 0.002, offLon, 50f, 100_000L).offRoute);
+        assertTrue(at(engine, 0.002, offLon, 20f, 101_000L).offRoute);
+    }
+
+    @Test
+    public void roughFixDoesNotSpeak() {
+        NavigationEngine engine = new NavigationEngine();
+        TurnCue left = new TurnCue(0.005, 0.0, 5, TurnCue.Maneuver.LEFT, "Left", "",
+                GeoMath.haversineMeters(0.0, 0.0, 0.005, 0.0));
+        engine.startRoute(buildNorthboundRoute(Arrays.asList(left)), 0.01, 0.0);
+        at(engine, 0.0035, 0.0, 5f, 100_000L);
+        // ~10 m before the turn, but rough: no "now" prompt yet.
+        assertFalse(at(engine, 0.0049, 0.0, 80f, 101_000L).speakNow);
+        // Once sharp, it speaks.
+        assertTrue(at(engine, 0.0049, 0.0, 6f, 102_000L).speakNow);
+    }
+
+    @Test
+    public void roughFixIsNotRecorded() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+        assertTrue(at(engine, 0.001, 0.0, 10f, 100_000L).recordedPointAdded);
+        assertFalse(at(engine, 0.002, 0.0, 90f, 101_000L).recordedPointAdded);
+        assertTrue(at(engine, 0.002, 0.0, 20f, 102_000L).recordedPointAdded);
+    }
+
     @Test
     public void offRoute_requiresThresholdDistanceDurationAndCooldown() {
         NavigationEngine engine = new NavigationEngine();

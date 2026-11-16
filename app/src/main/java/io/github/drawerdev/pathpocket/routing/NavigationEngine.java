@@ -6,6 +6,7 @@ import java.util.List;
 
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.TrackRecordPolicy;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 
 public final class NavigationEngine {
@@ -13,6 +14,18 @@ public final class NavigationEngine {
     public static final long OFF_ROUTE_DURATION_MS = 5000L;
     public static final long REROUTE_COOLDOWN_MS = 15000L;
     public static final double ARRIVAL_RADIUS_METERS = 25.0;
+
+    /**
+     * A fix this sharp or sharper may move the guidance on: advance along the route, end it on
+     * arrival, and trigger spoken prompts. A rougher one is shown but does not decide anything,
+     * because those decisions cannot be taken back (the route index only moves forward, and
+     * arrival ends navigation).
+     */
+    public static final float USABLE_ACCURACY_M = 50f;
+    /** A fix rougher than this neither starts nor resets the off-route timer. */
+    public static final float OFF_ROUTE_MAX_ACCURACY_M = 100f;
+    /** Off route means farther from the route than this many times the fix's accuracy (and 50 m). */
+    public static final double OFF_ROUTE_ACCURACY_FACTOR = 1.5;
 
     public interface TextProvider {
         String formatDistance(double meters, boolean japanese);
@@ -307,13 +320,27 @@ public final class NavigationEngine {
         return onLocation(lat, lon, ele, monotonicNowMs, utcTimeMs, japanese, true);
     }
 
+    public synchronized NavUpdate onLocation(
+            double lat,
+            double lon,
+            double ele,
+            long monotonicNowMs,
+            long utcTimeMs,
+            boolean japanese,
+            boolean record
+    ) {
+        return onLocation(lat, lon, 0f, ele, monotonicNowMs, utcTimeMs, japanese, record);
+    }
+
     /**
+     * @param accM   accuracy of the fix in meters (0: treated as sharp)
      * @param record whether the point may go into the recorded track; false for a position the
      *               user set by hand, which moves the guidance on but was not walked as a line
      */
     public synchronized NavUpdate onLocation(
             double lat,
             double lon,
+            float accM,
             double ele,
             long monotonicNowMs,
             long utcTimeMs,
@@ -325,22 +352,23 @@ public final class NavigationEngine {
         }
 
         boolean pointAdded = false;
-        if (!record) {
-            // Not recorded.
-        } else if (recordedTrack.isEmpty()) {
-            recordedTrack.add(new double[] { lat, lon, ele, (double) utcTimeMs });
-            pointAdded = true;
-        } else {
-            double[] last = recordedTrack.get(recordedTrack.size() - 1);
-            if (GeoMath.haversineMeters(last[0], last[1], lat, lon) >= 5.0) {
+        if (record) {
+            boolean first = recordedTrack.isEmpty();
+            double step = Double.NaN;
+            if (!first) {
+                double[] last = recordedTrack.get(recordedTrack.size() - 1);
+                step = GeoMath.haversineMeters(last[0], last[1], lat, lon);
+            }
+            if (TrackRecordPolicy.shouldRecord(first, accM, step)) {
                 recordedTrack.add(new double[] { lat, lon, ele, (double) utcTimeMs });
                 pointAdded = true;
             }
         }
 
+        boolean usable = accM <= USABLE_ACCURACY_M;
         double distToDest = GeoMath.haversineMeters(lat, lon, destLat, destLon);
         if (route == null || route.getTrackPoints().isEmpty()) {
-            if (!Double.isNaN(distToDest) && distToDest <= ARRIVAL_RADIUS_METERS) {
+            if (usable && !Double.isNaN(distToDest) && distToDest <= ARRIVAL_RADIUS_METERS) {
                 return new NavUpdate(true, true, false, null, 0.0, 0.0, true,
                         textProvider.arrivedText(japanese), false, 0.0, pointAdded, lat, lon);
             }
@@ -349,12 +377,15 @@ public final class NavigationEngine {
         }
 
         List<double[]> pts = route.getTrackPoints();
-        currentTrackIndex = findClosestIndexForward(lat, lon, pts, currentTrackIndex, isLoopRoute);
+        if (usable) {
+            // A rough fix could snap ahead, and the index never moves back: hold it instead.
+            currentTrackIndex = findClosestIndexForward(lat, lon, pts, currentTrackIndex, isLoopRoute);
+        }
 
         boolean loopHalfReached = !isLoopRoute
                 || currentTrackIndex >= pts.size() / 2
                 || (totalRouteMeters > 0.0 && cumulativeMeters[currentTrackIndex] >= totalRouteMeters * 0.5);
-        if (loopHalfReached && !Double.isNaN(distToDest) && distToDest <= ARRIVAL_RADIUS_METERS) {
+        if (usable && loopHalfReached && !Double.isNaN(distToDest) && distToDest <= ARRIVAL_RADIUS_METERS) {
             return new NavUpdate(true, true, false, null, 0.0, 0.0, true,
                     textProvider.arrivedText(japanese), false, 0.0, pointAdded, lat, lon,
                     currentTrackIndex);
@@ -368,9 +399,13 @@ public final class NavigationEngine {
         double remaining = Math.max(0.0, snapToCurr + Math.max(0.0, totalRouteMeters - cumulativeMeters[currentTrackIndex]));
 
         double offDist = computeLocalOffRouteMeters(lat, lon, pts, segmentIds, currentTrackIndex);
-        boolean isOffRoute = !Double.isNaN(offDist) && offDist > OFF_ROUTE_THRESHOLD_METERS;
+        boolean judgeOffRoute = accM <= OFF_ROUTE_MAX_ACCURACY_M;
+        double offThreshold = Math.max(OFF_ROUTE_THRESHOLD_METERS, accM * OFF_ROUTE_ACCURACY_FACTOR);
+        boolean isOffRoute = judgeOffRoute && !Double.isNaN(offDist) && offDist > offThreshold;
         boolean shouldReroute = false;
-        if (isOffRoute) {
+        if (!judgeOffRoute) {
+            // Too rough to tell: the off-route timer neither starts nor resets.
+        } else if (isOffRoute) {
             if (offRouteStartMs == 0L) {
                 offRouteStartMs = monotonicNowMs;
             } else if (rerouteEnabled
@@ -410,7 +445,7 @@ public final class NavigationEngine {
 
         boolean speakNow = false;
         String prompt = "";
-        if (nextCue != null && nextCueIdx >= 0) {
+        if (usable && nextCue != null && nextCueIdx >= 0) {
             int stage = 0;
             if (distToCue <= 35.0) {
                 stage = 2;

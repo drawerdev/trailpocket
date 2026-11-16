@@ -253,6 +253,10 @@
     <string name="origin_gps">your location</string>
     <string name="origin_anchor">anchor</string>
     <string name="origin_map_center">map center</string>
+    <string name="origin_old">your location %1$s</string>
+    <string name="origin_age_unknown">at an unknown time</string>
+    <string name="distance_from_old">From your location %1$s: %2$s</string>
+    <string name="distance_from_center">From map center: %1$s</string>
     <string name="spotlight_searching_fmt">Searching %1$s… (within %3$s of %2$s)</string>
     <string name="spotlight_banner_scope_fmt">%1$s: %2$d (within %4$s of %3$s)</string>
     <string name="search_in_progress_scope">Searching nearby (2–10 km radius)…</string>
