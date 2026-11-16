@@ -85,7 +85,23 @@
 
     <string name="location_approx_warning">Approximate location only. Precision may be reduced.</string>
     <string name="location_permission_needed">Location permission is needed to center on you.</string>
-    <string name="location_providers_disabled">Location services (GPS/Network) are turned off.</string>
+    <string name="location_banner_none">No location source: GPS is off, and network location is off or in airplane mode.</string>
+    <string name="location_banner_gps_off">GPS is off. Location comes only from the network and may be rough.</string>
+    <string name="location_banner_stale">The marker shows where you were %1$s, not where you are now.</string>
+    <string name="location_banner_stale_unknown">The marker shows an old position of unknown age, not where you are now.</string>
+    <string name="location_banner_settings">Settings</string>
+    <plurals name="location_age_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="location_age_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="location_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
     <string name="notif_permission_denied">Notification permission denied; navigation continues without status notification.</string>
 
     <string name="title_search">Search Offline</string>

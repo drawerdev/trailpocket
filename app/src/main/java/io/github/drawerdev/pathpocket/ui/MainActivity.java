@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -61,6 +62,7 @@ import io.github.drawerdev.pathpocket.compat.LocationAssist;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
@@ -87,7 +89,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private static final String STATE_MAP_ZOOM = "state_map_zoom";
     private static final String STATE_BEARING = "state_bearing";
     private static final String STATE_SHEET_COLLAPSED = "state_sheet_collapsed";
-    private static final String STATE_WARNED_PROVIDERS = "state_warned_providers";
     private static final String STATE_TOUCH_LOCKED = "state_touch_locked";
     private static final String STATE_SPOTLIGHT_CAT = "state_spotlight_cat";
 
@@ -96,6 +97,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private static final long GPS_BEARING_HOLD_MS = 4500L;
     private static final float GPS_BEARING_MIN_SPEED_MPS = 0.7f;
     private static final long AGPS_COOLDOWN_MS = 60000L;
+    private static final long LOCATION_STATUS_TICK_MS = 5000L;
 
     private MapView mapView;
     private MapCanvasController mapController;
@@ -141,6 +143,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private Button btnSpotlightList;
     private ImageButton btnSpotlightClear;
     private View anchorBannerPanel;
+    private View locationBannerPanel;
+    private TextView txtLocationBanner;
+    private Button btnLocationSettings;
     private TextView txtAnchorBanner;
     private Button btnAnchorUseGps;
     private Button btnSetAnchorCenter;
@@ -209,7 +214,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
     private boolean sheetCollapsed;
     private boolean userRequestedMyLocation;
-    private boolean warnedDisabledProviders;
     private double myEle = Double.NaN;
     private boolean japanese;
     private AlertDialog activeDialog;
@@ -261,7 +265,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             }
             lastRenderedBearingDeg = savedInstanceState.getFloat(STATE_BEARING, 0f);
             sheetCollapsed = savedInstanceState.getBoolean(STATE_SHEET_COLLAPSED, false);
-            warnedDisabledProviders = savedInstanceState.getBoolean(STATE_WARNED_PROVIDERS, false);
             touchLocked = savedInstanceState.getBoolean(STATE_TOUCH_LOCKED, false);
             activeSpotlightCategory = savedInstanceState.getString(STATE_SPOTLIGHT_CAT);
         } else if (navSession.isNavActive()) {
@@ -414,6 +417,15 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnSpotlightList = (Button) findViewById(R.id.btn_spotlight_list);
         btnSpotlightClear = (ImageButton) findViewById(R.id.btn_spotlight_clear);
         anchorBannerPanel = findViewById(R.id.anchor_banner_panel);
+        locationBannerPanel = findViewById(R.id.location_banner_panel);
+        txtLocationBanner = (TextView) findViewById(R.id.txt_location_banner);
+        btnLocationSettings = (Button) findViewById(R.id.btn_location_settings);
+        btnLocationSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openLocationSettings();
+            }
+        });
         txtAnchorBanner = (TextView) findViewById(R.id.txt_anchor_banner);
         btnAnchorUseGps = (Button) findViewById(R.id.btn_anchor_use_gps);
         btnSetAnchorCenter = (Button) findViewById(R.id.btn_set_anchor_center);
@@ -633,9 +645,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     requestLocationPermissionIfNeeded();
                     return;
                 }
-                if (!NavigationSession.isAnyLocationProviderEnabled(MainActivity.this)) {
-                    Toast.makeText(MainActivity.this, R.string.location_providers_disabled, Toast.LENGTH_LONG).show();
-                }
                 long nowElapsed = SystemClock.elapsedRealtime();
                 if ((nowElapsed - lastAgpsElapsedMs) >= AGPS_COOLDOWN_MS) {
                     lastAgpsElapsedMs = nowElapsed;
@@ -650,6 +659,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     mapController.setCenter(lat, lon);
                     userRequestedMyLocation = false;
                     updateCrosshairAndAnchorUi();
+                    refreshLocationStatusUi();
                     if (navSession.isNavActive()) {
                         float activeHeading = getActiveHeadingDeg();
                         if (!Float.isNaN(activeHeading)) {
@@ -1301,12 +1311,16 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             navBannerPanel.setBackgroundColor(getResources().getColor(R.color.pp_eink_fg));
             anchorBannerPanel.setBackgroundResource(R.drawable.bg_eink_panel);
             txtAnchorBanner.setTextColor(getResources().getColor(R.color.pp_eink_fg));
+            locationBannerPanel.setBackgroundResource(R.drawable.bg_eink_panel);
+            txtLocationBanner.setTextColor(getResources().getColor(R.color.pp_eink_fg));
             btnRouteCalc.setBackgroundResource(R.drawable.bg_eink_chip_selected);
             btnRouteCalc.setTextColor(0xFFFFFFFF);
         } else {
             navBannerPanel.setBackgroundColor(getResources().getColor(R.color.pp_primary));
             anchorBannerPanel.setBackgroundColor(getResources().getColor(R.color.pp_warning_bg));
             txtAnchorBanner.setTextColor(0xFF664D03);
+            locationBannerPanel.setBackgroundColor(getResources().getColor(R.color.pp_warning_bg));
+            txtLocationBanner.setTextColor(0xFF664D03);
             btnRouteCalc.setBackgroundResource(R.drawable.bg_btn_tonal);
             btnRouteCalc.setTextColor(getResources().getColor(R.color.pp_primary));
         }
@@ -1553,6 +1567,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     getActiveHeadingDeg()
             );
         }
+        refreshLocationStatusUi();
 
         if (arrivedPending != null) {
             onNavigationArrived(arrivedPending);
@@ -1928,6 +1943,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             double lat = navSession.getLastKnownLat();
             double lon = navSession.getLastKnownLon();
             mapController.showMyLocation(lat, lon, navSession.getLastKnownAcc(), getActiveHeadingDeg());
+            refreshLocationStatusUi();
             mapController.setCenterAndZoom(lat, lon, targetZoom);
             userRequestedMyLocation = false;
         } else {
@@ -2088,10 +2104,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             }
             return;
         }
-        if (!warnedDisabledProviders && !NavigationSession.isAnyLocationProviderEnabled(this)) {
-            warnedDisabledProviders = true;
-            Toast.makeText(this, R.string.location_providers_disabled, Toast.LENGTH_LONG).show();
-        }
         navSession.seedBestLastKnownLocation();
         if (navSession.hasLastKnownLocation()) {
             mapController.showMyLocation(
@@ -2101,7 +2113,93 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     getActiveHeadingDeg()
             );
         }
+        refreshLocationStatusUi();
     }
+
+    /**
+     * Greys out the location marker when its fix is old, and keeps the location banner in step
+     * with the location settings. The banner stays while the problem lasts (no Toast): with GPS
+     * off and no network, the marker would otherwise sit still and look current (P-13).
+     */
+    private void refreshLocationStatusUi() {
+        if (locationBannerPanel == null) {
+            return;
+        }
+        boolean permitted = NavigationSession.hasAnyLocationPermission(this);
+        int sources = permitted
+                ? NavigationSession.locationSources(this)
+                : LocationFreshness.SOURCES_OK;
+        boolean stale = false;
+        long ageMs = LocationFreshness.AGE_UNKNOWN;
+        if (navSession.hasLastKnownLocation()) {
+            ageMs = LocationFreshness.ageMs(navSession.getLastLocElapsedMs(), SystemClock.elapsedRealtime());
+            stale = LocationFreshness.isStale(ageMs);
+        }
+        mapController.setMyLocationStale(stale);
+
+        StringBuilder text = new StringBuilder();
+        if (sources == LocationFreshness.SOURCES_NONE) {
+            text.append(getString(R.string.location_banner_none));
+        } else if (sources == LocationFreshness.SOURCES_GPS_OFF) {
+            text.append(getString(R.string.location_banner_gps_off));
+        }
+        if (stale) {
+            if (text.length() > 0) {
+                text.append('\n');
+            }
+            if (ageMs == LocationFreshness.AGE_UNKNOWN) {
+                text.append(getString(R.string.location_banner_stale_unknown));
+            } else {
+                text.append(getString(R.string.location_banner_stale, formatLocationAge(ageMs)));
+            }
+        }
+        if (text.length() == 0) {
+            locationBannerPanel.setVisibility(View.GONE);
+            return;
+        }
+        txtLocationBanner.setText(text);
+        boolean canFix = sources != LocationFreshness.SOURCES_OK;
+        btnLocationSettings.setVisibility(canFix ? View.VISIBLE : View.GONE);
+        locationBannerPanel.setVisibility(View.VISIBLE);
+    }
+
+    private String formatLocationAge(long ageMs) {
+        int count = LocationFreshness.ageCount(ageMs);
+        int res;
+        switch (LocationFreshness.ageUnit(ageMs)) {
+            case LocationFreshness.UNIT_MINUTES:
+                res = R.plurals.location_age_minutes;
+                break;
+            case LocationFreshness.UNIT_HOURS:
+                res = R.plurals.location_age_hours;
+                break;
+            default:
+                res = R.plurals.location_age_days;
+                break;
+        }
+        return getResources().getQuantityString(res, count, count);
+    }
+
+    private void openLocationSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private final Runnable locationStatusTicker = new Runnable() {
+        @Override
+        public void run() {
+            refreshLocationStatusUi();
+            if (locationBannerPanel != null) {
+                locationBannerPanel.postDelayed(this, LOCATION_STATUS_TICK_MS);
+            }
+        }
+    };
 
     @Override
     public void onLocationUpdated(
@@ -2125,6 +2223,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         float activeHeading = getActiveHeadingDeg();
         mapController.showMyLocation(lat, lon, accuracyMeters, activeHeading);
+        refreshLocationStatusUi();
         updateCrosshairAndAnchorUi();
         if (navSession.isFollowLocation() && !navSession.hasManualAnchor()) {
             if (userRequestedMyLocation
@@ -2388,17 +2487,16 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             }
             if (anyGranted) {
                 navSession.refreshLocationTracking();
-                Location best = navSession.seedBestLastKnownLocation();
-                if (best != null) {
-                    mapController.showMyLocation(best.getLatitude(), best.getLongitude(),
-                            best.hasAccuracy() ? best.getAccuracy() : 15f, getActiveHeadingDeg());
+                navSession.seedBestLastKnownLocation();
+                if (navSession.hasLastKnownLocation()) {
+                    double lat = navSession.getLastKnownLat();
+                    double lon = navSession.getLastKnownLon();
+                    mapController.showMyLocation(lat, lon, navSession.getLastKnownAcc(), getActiveHeadingDeg());
                     if (navSession.isFollowLocation()) {
-                        mapController.setCenter(best.getLatitude(), best.getLongitude());
+                        mapController.setCenter(lat, lon);
                     }
                 }
-                if (!NavigationSession.isAnyLocationProviderEnabled(this)) {
-                    Toast.makeText(this, R.string.location_providers_disabled, Toast.LENGTH_LONG).show();
-                }
+                refreshLocationStatusUi();
             } else {
                 Toast.makeText(this, R.string.location_permission_needed, Toast.LENGTH_SHORT).show();
             }
@@ -2719,7 +2817,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         outState.putFloat(STATE_BEARING, lastRenderedBearingDeg);
         outState.putBoolean(STATE_SHEET_COLLAPSED, sheetCollapsed);
-        outState.putBoolean(STATE_WARNED_PROVIDERS, warnedDisabledProviders);
         outState.putBoolean(STATE_TOUCH_LOCKED, touchLocked);
         if (activeSpotlightCategory != null) {
             outState.putString(STATE_SPOTLIGHT_CAT, activeSpotlightCategory);
@@ -2731,6 +2828,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         super.onResume();
         navSession.attachUi(this);
         restoreUiFromSession();
+        locationBannerPanel.removeCallbacks(locationStatusTicker);
+        locationBannerPanel.postDelayed(locationStatusTicker, LOCATION_STATUS_TICK_MS);
         if (sensorManager != null) {
             Sensor rotVec = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
             if (rotVec != null) {
@@ -2754,6 +2853,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     protected void onPause() {
         super.onPause();
         navSession.detachUi(this);
+        locationBannerPanel.removeCallbacks(locationStatusTicker);
         LatLong center = mapController.getCenter();
         if (center != null) {
             AppPrefs.saveMapPosition(this, center.latitude, center.longitude, mapController.getZoomLevel());

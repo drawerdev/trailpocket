@@ -102,6 +102,7 @@ public final class MapCanvasController {
     private Polyline trackPolyline;
     private int trackPointCount;
     private LocationMarkerLayer myLocationLayer;
+    private boolean pendingMyLocationStale;
     private Marker pinMarker;
     private org.mapsforge.core.graphics.Bitmap pinBitmap;
     private String themeMode = AppPrefs.THEME_LIGHT;
@@ -977,6 +978,7 @@ public final class MapCanvasController {
         LatLong pos = new LatLong(lat, lon);
         if (myLocationLayer == null) {
             myLocationLayer = new LocationMarkerLayer();
+            myLocationLayer.setStale(pendingMyLocationStale);
             myLocationLayer.update(pos, accuracyMeters, updateHeading ? headingDegrees : Float.NaN);
             layers.add(myLocationLayer);
         } else {
@@ -988,6 +990,20 @@ public final class MapCanvasController {
             ensureOverlayOrder(layers);
         }
         mapView.repaint();
+    }
+
+    /**
+     * Draws the location marker greyed out when the fix is too old to stand for "here and now".
+     * Changing back to {@code false} restores the normal blue marker.
+     */
+    public void setMyLocationStale(boolean stale) {
+        if (myLocationLayer == null) {
+            pendingMyLocationStale = stale;
+            return;
+        }
+        if (myLocationLayer.setStale(stale)) {
+            mapView.repaint();
+        }
     }
 
     public void updateMyLocationHeading(float headingDegrees) {
@@ -1378,6 +1394,9 @@ public final class MapCanvasController {
      * Custom current-location overlay drawing a zoom-adaptive dot, directional heading cone/arrow,
      * and clamped GPS accuracy halo in map-north canvas coordinates.
      */
+    private static final int FRESH_MARKER_COLOR = 0xFF1A73E8;
+    private static final int STALE_MARKER_COLOR = 0xFF8A9099;
+
     private static final class LocationMarkerLayer extends Layer {
         private final org.mapsforge.core.graphics.Paint accFillPaint;
         private final org.mapsforge.core.graphics.Paint accStrokePaint;
@@ -1391,6 +1410,7 @@ public final class MapCanvasController {
         private LatLong latLong;
         private float accuracyMeters;
         private float headingDegrees = Float.NaN;
+        private boolean stale;
 
         LocationMarkerLayer() {
             AndroidGraphicFactory gf = AndroidGraphicFactory.INSTANCE;
@@ -1436,6 +1456,23 @@ public final class MapCanvasController {
             } else {
                 this.headingDegrees = Float.NaN;
             }
+        }
+
+        /** @return true when the look changed */
+        synchronized boolean setStale(boolean stale) {
+            if (this.stale == stale) {
+                return false;
+            }
+            this.stale = stale;
+            // Blue for a current fix; grey (and fainter) for an old one.
+            int solid = stale ? STALE_MARKER_COLOR : FRESH_MARKER_COLOR;
+            int rgb = solid & 0x00FFFFFF;
+            accFillPaint.setColor((stale ? 0x18000000 : 0x22000000) | rgb);
+            accStrokePaint.setColor((stale ? 0x44000000 : 0x55000000) | rgb);
+            conePaint.setColor((stale ? 0x33000000 : 0x44000000) | rgb);
+            arrowFillPaint.setColor(solid);
+            dotFillPaint.setColor(solid);
+            return true;
         }
 
         synchronized void updatePosition(LatLong pos, float accuracyMeters) {

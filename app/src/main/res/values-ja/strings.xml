@@ -85,7 +85,20 @@
 
     <string name="location_approx_warning">おおよその位置のみ許可されています。案内精度が低下します。</string>
     <string name="location_permission_needed">現在地を表示するには位置情報の許可が必要です。</string>
-    <string name="location_providers_disabled">位置情報サービス（GPS/ネットワーク）が無効になっています。</string>
+    <string name="location_banner_none">位置を取れません。GPS がオフで、ネットワークによる位置もオフか機内モードです。</string>
+    <string name="location_banner_gps_off">GPS がオフです。位置はネットワークからだけで、粗いことがあります。</string>
+    <string name="location_banner_stale">印は %1$sの位置です。今の位置ではありません。</string>
+    <string name="location_banner_stale_unknown">印はいつのものか分からない古い位置です。今の位置ではありません。</string>
+    <string name="location_banner_settings">設定</string>
+    <plurals name="location_age_minutes">
+        <item quantity="other">%1$d 分前</item>
+    </plurals>
+    <plurals name="location_age_hours">
+        <item quantity="other">%1$d 時間前</item>
+    </plurals>
+    <plurals name="location_age_days">
+        <item quantity="other">%1$d 日前</item>
+    </plurals>
     <string name="notif_permission_denied">通知権限が許可されていないため、通知バー表示なしで案内を継続します。</string>
 
     <string name="title_search">オフライン検索</string>

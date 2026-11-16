@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import java.io.BufferedWriter;
@@ -32,6 +33,7 @@ import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
@@ -240,6 +242,39 @@ public final class NavigationSession {
         }
     }
 
+    /**
+     * What the location settings allow, as {@link LocationFreshness#sources}. Airplane mode counts
+     * as "no network location": the 2026-11-16 report had GPS off and airplane mode on, and the
+     * network provider stayed enabled while delivering nothing.
+     */
+    public static int locationSources(Context context) {
+        boolean gps = true;
+        boolean net = true;
+        try {
+            LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+            if (lm != null) {
+                try {
+                    gps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+                } catch (Exception ignored) {
+                    gps = false;
+                }
+                try {
+                    net = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+                } catch (Exception ignored) {
+                    net = false;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean airplane = false;
+        try {
+            airplane = Settings.Global.getInt(context.getContentResolver(),
+                    Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
+        } catch (Throwable ignored) {
+        }
+        return LocationFreshness.sources(gps, net, airplane);
+    }
+
     public synchronized Location seedBestLastKnownLocation() {
         if (!hasAnyLocationPermission(appContext)) {
             return null;
@@ -260,6 +295,11 @@ public final class NavigationSession {
             } catch (SecurityException ignored) {
             }
             Location best = pickBetterLocation(gps, net);
+            if (best != null && hasLastKnownLoc
+                    && best.getElapsedRealtimeNanos() / 1000000L <= lastLocElapsedMs) {
+                // The session already holds a fix at least as new; keep it (and its age).
+                return null;
+            }
             if (best != null && BookmarkItem.isValidCoordinate(best.getLatitude(), best.getLongitude())) {
                 hasLastKnownLoc = true;
                 lastKnownLat = best.getLatitude();
@@ -988,6 +1028,11 @@ public final class NavigationSession {
 
     public synchronized double getLastKnownLon() {
         return lastKnownLon;
+    }
+
+    /** Monotonic time (elapsedRealtime, ms) of the last fix; 0 or less when unknown. */
+    public synchronized long getLastLocElapsedMs() {
+        return lastLocElapsedMs;
     }
 
     public synchronized float getLastKnownAcc() {
