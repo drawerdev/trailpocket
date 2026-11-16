@@ -64,6 +64,7 @@ import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
 import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
+import io.github.drawerdev.pathpocket.core.LocationStatus;
 import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
@@ -96,7 +97,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private static final float SENSOR_LOW_PASS_ALPHA = 0.20f;
     private static final long SENSOR_UI_INTERVAL_MS = 160L;
     private static final long GPS_BEARING_HOLD_MS = 4500L;
-    private static final float GPS_BEARING_MIN_SPEED_MPS = 0.7f;
     private static final long AGPS_COOLDOWN_MS = 60000L;
     private static final long LOCATION_STATUS_TICK_MS = 5000L;
 
@@ -115,8 +115,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private boolean hasMagnet;
     private boolean hasCompassHeading;
     private float currentAzimuthDeg;
-    private float lastGpsBearingDeg;
-    private long lastGpsBearingElapsedMs;
     private long lastSensorUiElapsedMs;
     private float lastRenderedBearingDeg;
 
@@ -1560,10 +1558,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
     private void restoreUiFromSession() {
         NavigationEngine.NavUpdate arrivedPending = navSession.consumePendingArrivedUpdate();
-        if (navSession.hasLastGpsBearing()) {
-            lastGpsBearingDeg = navSession.getLastGpsBearingDeg();
-            lastGpsBearingElapsedMs = navSession.getLastGpsBearingElapsedMs();
-        }
         if (navSession.hasLastKnownLocation()) {
             mapController.showMyLocation(
                     navSession.getLastKnownLat(),
@@ -2134,19 +2128,48 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         int sources = permitted
                 ? NavigationSession.locationSources(this)
                 : LocationFreshness.SOURCES_OK;
+        long nowMs = SystemClock.elapsedRealtime();
+        boolean hasFix = navSession.hasLastKnownLocation();
         boolean stale = false;
         long ageMs = LocationFreshness.AGE_UNKNOWN;
-        if (navSession.hasLastKnownLocation()) {
-            ageMs = LocationFreshness.ageMs(navSession.getLastLocElapsedMs(), SystemClock.elapsedRealtime());
+        if (hasFix) {
+            ageMs = LocationFreshness.ageMs(navSession.getLastLocElapsedMs(), nowMs);
             stale = LocationFreshness.isStale(ageMs);
         }
         mapController.setMyLocationStale(stale);
 
+        int status = LocationStatus.OK;
+        if (permitted) {
+            boolean fineGranted = !ApiCompat.isAtLeast(23) || Api23Permission.hasFineLocationPermission(this);
+            status = LocationStatus.status(sources, navSession.isLocationListening(), fineGranted,
+                    NavigationSession.isGpsEnabled(this), navSession.getLastGpsFixArrivalMs(),
+                    hasFix, navSession.getLastLocElapsedMs(), navSession.getLastKnownAcc(), nowMs);
+        }
+
         StringBuilder text = new StringBuilder();
-        if (sources == LocationFreshness.SOURCES_NONE) {
-            text.append(getString(R.string.location_banner_none));
-        } else if (sources == LocationFreshness.SOURCES_GPS_OFF) {
-            text.append(getString(R.string.location_banner_gps_off));
+        switch (status) {
+            case LocationStatus.NONE:
+                text.append(getString(R.string.location_banner_none));
+                break;
+            case LocationStatus.GPS_OFF:
+                text.append(getString(R.string.location_banner_gps_off));
+                break;
+            case LocationStatus.SEARCHING: {
+                int used = navSession.getSatellitesUsed();
+                int visible = navSession.getSatellitesVisible();
+                if (LocationStatus.showSatellites(status, used, visible)) {
+                    text.append(getString(R.string.location_banner_searching_sats, used, visible));
+                } else {
+                    text.append(getString(R.string.location_banner_searching));
+                }
+                break;
+            }
+            case LocationStatus.ROUGH:
+                text.append(getString(R.string.location_banner_rough,
+                        Math.round(navSession.getLastKnownAcc())));
+                break;
+            default:
+                break;
         }
         if (stale) {
             if (text.length() > 0) {
@@ -2222,10 +2245,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         if (approxWarningNow) {
             Toast.makeText(this, R.string.location_approx_warning, Toast.LENGTH_LONG).show();
         }
-        if (hasSpeed && speedMps >= GPS_BEARING_MIN_SPEED_MPS && hasBearing && accuracyMeters <= 35f) {
-            lastGpsBearingDeg = bearingDeg;
-            lastGpsBearingElapsedMs = elapsedMs;
-        }
         // Fixes now come every second even when standing still. Outside navigation, a fix at the
         // same spot only refreshes the marker's age; the map is not moved or redrawn.
         boolean sameSpot = hasLastDrawnFix && !userRequestedMyLocation && !navSession.isNavActive()
@@ -2276,6 +2295,14 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 updateSubtitleForSelection();
             }
         }
+    }
+
+    @Override
+    public void onLocationStatusChanged() {
+        if (isFinishing()) {
+            return;
+        }
+        refreshLocationStatusUi();
     }
 
     @Override
@@ -2391,10 +2418,18 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
+    /** Whether a recent GPS course (moving, good fix) should win over the compass. */
+    private boolean isGpsBearingFresh(long nowElapsed) {
+        if (!navSession.hasLastGpsBearing()) {
+            return false;
+        }
+        long at = navSession.getLastGpsBearingElapsedMs();
+        return at > 0L && (nowElapsed - at) < GPS_BEARING_HOLD_MS;
+    }
+
     private float getActiveHeadingDeg() {
-        long nowElapsed = SystemClock.elapsedRealtime();
-        if (lastGpsBearingElapsedMs > 0L && (nowElapsed - lastGpsBearingElapsedMs) < GPS_BEARING_HOLD_MS) {
-            return lastGpsBearingDeg;
+        if (isGpsBearingFresh(SystemClock.elapsedRealtime())) {
+            return navSession.getLastGpsBearingDeg();
         }
         return hasCompassHeading ? currentAzimuthDeg : Float.NaN;
     }
@@ -2473,7 +2508,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         lastSensorUiElapsedMs = nowElapsed;
 
-        if (lastGpsBearingElapsedMs > 0L && (nowElapsed - lastGpsBearingElapsedMs) < GPS_BEARING_HOLD_MS) {
+        if (isGpsBearingFresh(nowElapsed)) {
             return;
         }
 

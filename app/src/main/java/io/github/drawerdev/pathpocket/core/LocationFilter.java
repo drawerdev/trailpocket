@@ -73,34 +73,4 @@ public final class LocationFilter {
     public static boolean isSameSpot(double movedMeters, float accuracyChangeMeters) {
         return movedMeters < SAME_SPOT_M && accuracyChangeMeters < SAME_ACCURACY_M;
     }
-
-    /**
-     * Whether to take a new fix.
-     *
-     * @param hasLast      a fix was taken before
-     * @param lastProvider provider of that fix
-     * @param lastAcc      its accuracy in meters
-     * @param lastMs       its monotonic time
-     * @param provider     provider of the new fix
-     * @param acc          accuracy of the new fix in meters
-     * @param nowMs        monotonic time of the new fix
-     */
-    public static boolean shouldAccept(boolean hasLast, String lastProvider, float lastAcc, long lastMs,
-            String provider, float acc, long nowMs) {
-        if (!hasLast) {
-            return true;
-        }
-        long sinceLastMs = Math.max(0L, nowMs - lastMs);
-        // Shortly after a GPS fix, a non-GPS fix that is not clearly better would make the marker
-        // jump back and forth between the two sources.
-        if (!GPS.equals(provider) && GPS.equals(lastProvider)
-                && sinceLastMs < 20000L && acc >= lastAcc * 0.8f) {
-            return false;
-        }
-        // A very rough fix right after a good one is noise.
-        if (acc > 150f && sinceLastMs < 15000L && lastAcc < 50f) {
-            return false;
-        }
-        return true;
-    }
 }

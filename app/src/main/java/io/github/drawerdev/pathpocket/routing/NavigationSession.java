@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -31,12 +33,15 @@ import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api19LocationRequest;
 import io.github.drawerdev.pathpocket.compat.Api23Permission;
 import io.github.drawerdev.pathpocket.compat.Api31LocationRequest;
+import io.github.drawerdev.pathpocket.compat.SatelliteStatus;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.FixSelector;
 import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
+import io.github.drawerdev.pathpocket.core.LocationStatus;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
@@ -74,6 +79,12 @@ public final class NavigationSession {
         void onNavigationArrived(NavigationEngine.NavUpdate update);
 
         void onTrackSaveCompleted(boolean success, String detail);
+
+        /**
+         * Something the location banner shows changed without a new fix: a provider was switched
+         * on or off, or the satellite count changed.
+         */
+        void onLocationStatusChanged();
     }
 
     private static NavigationSession instance;
@@ -89,6 +100,9 @@ public final class NavigationSession {
     private boolean uiActive;
     private boolean locationRegistered;
     private LocationListener locationListener;
+    private Object satelliteToken;
+    private int satellitesUsed = LocationStatus.SATELLITES_UNKNOWN;
+    private int satellitesVisible = LocationStatus.SATELLITES_UNKNOWN;
 
     // Route & selection state preserved across configuration changes.
     private boolean hasSelection;
@@ -115,6 +129,8 @@ public final class NavigationSession {
     private float lastKnownAcc;
     private long lastLocElapsedMs;
     private String lastLocProvider = "";
+    /** Monotonic time a GPS fix last arrived (taken or not); 0 if none since listening began. */
+    private long lastGpsFixArrivalMs;
     private boolean hasLastGpsBearing;
     private float lastGpsBearingDeg;
     private long lastGpsBearingElapsedMs;
@@ -213,7 +229,47 @@ public final class NavigationSession {
                 }
             }
             locationRegistered = registeredAny;
+            if (registeredAny) {
+                lastGpsFixArrivalMs = 0L;
+                registerSatelliteStatus(lm);
+            }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private void registerSatelliteStatus(LocationManager lm) {
+        if (satelliteToken != null) {
+            return;
+        }
+        boolean fineGranted = !ApiCompat.isAtLeast(23) || Api23Permission.hasFineLocationPermission(appContext);
+        if (!fineGranted) {
+            return;
+        }
+        satelliteToken = SatelliteStatus.register(lm, new SatelliteStatus.Listener() {
+            @Override
+            public void onSatellites(int used, int visible) {
+                setSatelliteCounts(used, visible);
+            }
+
+            @Override
+            public void onSatellitesUnknown() {
+                setSatelliteCounts(LocationStatus.SATELLITES_UNKNOWN, LocationStatus.SATELLITES_UNKNOWN);
+            }
+        }, mainHandler);
+    }
+
+    private void setSatelliteCounts(int used, int visible) {
+        UiListener listener;
+        synchronized (this) {
+            if (used == satellitesUsed && visible == satellitesVisible) {
+                return;
+            }
+            satellitesUsed = used;
+            satellitesVisible = visible;
+            listener = uiListener;
+        }
+        if (listener != null) {
+            listener.onLocationStatusChanged();
         }
     }
 
@@ -225,14 +281,27 @@ public final class NavigationSession {
             LocationManager lm = (LocationManager) appContext.getSystemService(Context.LOCATION_SERVICE);
             if (lm != null) {
                 lm.removeUpdates(locationListener);
+                SatelliteStatus.unregister(lm, satelliteToken);
             }
         } catch (SecurityException ignored) {
         }
+        satelliteToken = null;
+        satellitesUsed = LocationStatus.SATELLITES_UNKNOWN;
+        satellitesVisible = LocationStatus.SATELLITES_UNKNOWN;
         locationRegistered = false;
     }
 
     public static boolean hasAnyLocationPermission(Context context) {
         return !ApiCompat.isAtLeast(23) || Api23Permission.hasAnyLocationPermission(context);
+    }
+
+    public static boolean isGpsEnabled(Context context) {
+        try {
+            LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+            return lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public static boolean isAnyLocationProviderEnabled(Context context) {
@@ -290,6 +359,13 @@ public final class NavigationSession {
         return LocationFreshness.sources(gps, net, airplane);
     }
 
+    /**
+     * Takes the newest usable fix the system remembers from any provider, by the same rules as
+     * live fixes (its age aside: an old one is shown greyed out). Fixes are replayed oldest
+     * first, so the result does not depend on the order the providers are listed in.
+     *
+     * @return the fix taken, or null if none was newer and good enough
+     */
     public synchronized Location seedBestLastKnownLocation() {
         if (!hasAnyLocationPermission(appContext)) {
             return null;
@@ -299,72 +375,72 @@ public final class NavigationSession {
             if (lm == null) {
                 return null;
             }
-            Location gps = null;
-            Location net = null;
+            List<String> deviceProviders = null;
             try {
-                gps = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-            } catch (SecurityException ignored) {
+                deviceProviders = lm.getAllProviders();
+            } catch (Exception ignored) {
             }
-            try {
-                net = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-            } catch (SecurityException ignored) {
+            List<Location> remembered = new ArrayList<Location>();
+            for (String provider : LocationFilter.providersToRequest(deviceProviders)) {
+                try {
+                    Location loc = lm.getLastKnownLocation(provider);
+                    if (loc != null && BookmarkItem.isValidCoordinate(loc.getLatitude(), loc.getLongitude())) {
+                        remembered.add(loc);
+                    }
+                } catch (SecurityException ignored) {
+                } catch (IllegalArgumentException ignored) {
+                }
             }
-            Location best = pickBetterLocation(gps, net);
-            if (best != null && hasLastKnownLoc
-                    && best.getElapsedRealtimeNanos() / 1000000L <= lastLocElapsedMs) {
-                // The session already holds a fix at least as new; keep it (and its age).
-                return null;
-            }
-            if (best != null && BookmarkItem.isValidCoordinate(best.getLatitude(), best.getLongitude())) {
+            Collections.sort(remembered, new Comparator<Location>() {
+                @Override
+                public int compare(Location a, Location b) {
+                    long ta = a.getElapsedRealtimeNanos();
+                    long tb = b.getElapsedRealtimeNanos();
+                    return ta < tb ? -1 : (ta == tb ? 0 : 1);
+                }
+            });
+            long nowMs = SystemClock.elapsedRealtime();
+            float maxSpeed = FixSelector.maxSpeedMps(vehicleMode);
+            Location taken = null;
+            for (Location loc : remembered) {
+                String provider = loc.getProvider() != null ? loc.getProvider() : "";
+                float acc = FixSelector.accuracyOrDefault(loc.hasAccuracy(), loc.getAccuracy());
+                long fixMs = loc.getElapsedRealtimeNanos() / 1000000L;
+                if (!FixSelector.shouldAcceptRemembered(hasLastKnownLoc, lastLocProvider, lastKnownAcc,
+                        lastLocElapsedMs, provider, acc, fixMs, nowMs, maxSpeed)) {
+                    continue;
+                }
                 hasLastKnownLoc = true;
-                lastKnownLat = best.getLatitude();
-                lastKnownLon = best.getLongitude();
-                lastKnownAcc = best.hasAccuracy() ? best.getAccuracy() : 20f;
-                lastLocElapsedMs = best.getElapsedRealtimeNanos() / 1000000L;
-                lastLocProvider = best.getProvider() != null ? best.getProvider() : "";
+                lastKnownLat = loc.getLatitude();
+                lastKnownLon = loc.getLongitude();
+                lastKnownAcc = acc;
+                lastLocElapsedMs = fixMs;
+                lastLocProvider = provider;
+                taken = loc;
             }
-            return best;
+            return taken;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    private static Location pickBetterLocation(Location a, Location b) {
-        if (a == null) {
-            return b;
-        }
-        if (b == null) {
-            return a;
-        }
-        long ageDiffMs = (a.getElapsedRealtimeNanos() - b.getElapsedRealtimeNanos()) / 1000000L;
-        if (ageDiffMs > 30000L) {
-            return a;
-        }
-        if (ageDiffMs < -30000L) {
-            return b;
-        }
-        float accA = a.hasAccuracy() ? a.getAccuracy() : Float.MAX_VALUE;
-        float accB = b.hasAccuracy() ? b.getAccuracy() : Float.MAX_VALUE;
-        return accA <= accB ? a : b;
-    }
-
-    private boolean shouldAcceptLocation(Location loc, long nowElapsedMs) {
+    private boolean shouldAcceptLocation(Location loc, float acc, long fixMs, long nowMs) {
         if (loc == null || !BookmarkItem.isValidCoordinate(loc.getLatitude(), loc.getLongitude())) {
             return false;
         }
-        if (!hasLastKnownLoc) {
-            return true;
-        }
         String provider = loc.getProvider() != null ? loc.getProvider() : "";
-        float acc = loc.hasAccuracy() ? loc.getAccuracy() : 50f;
-        return LocationFilter.shouldAccept(true, lastLocProvider, lastKnownAcc, lastLocElapsedMs,
-                provider, acc, nowElapsedMs);
+        return FixSelector.shouldAccept(hasLastKnownLoc, lastLocProvider, lastKnownAcc, lastLocElapsedMs,
+                provider, acc, fixMs, nowMs, FixSelector.maxSpeedMps(vehicleMode));
     }
 
     private void handleLocationChanged(Location loc) {
+        if (loc == null) {
+            return;
+        }
+        long nowMs = SystemClock.elapsedRealtime();
         long elapsedMs = loc.getElapsedRealtimeNanos() / 1000000L;
         if (elapsedMs <= 0L) {
-            elapsedMs = SystemClock.elapsedRealtime();
+            elapsedMs = nowMs;
         }
         NavigationEngine.NavUpdate update = null;
         boolean triggerApproxWarning = false;
@@ -379,12 +455,16 @@ public final class NavigationSession {
         boolean shouldTriggerReroute = false;
 
         synchronized (this) {
-            if (!shouldAcceptLocation(loc, elapsedMs)) {
+            if (LocationManager.GPS_PROVIDER.equals(loc.getProvider())) {
+                // GPS works, even if this fix is not taken: it is not "searching".
+                lastGpsFixArrivalMs = nowMs;
+            }
+            acc = FixSelector.accuracyOrDefault(loc.hasAccuracy(), loc.getAccuracy());
+            if (!shouldAcceptLocation(loc, acc, elapsedMs, nowMs)) {
                 return;
             }
             lat = loc.getLatitude();
             lon = loc.getLongitude();
-            acc = loc.hasAccuracy() ? loc.getAccuracy() : 20f;
             hasLastKnownLoc = true;
             lastKnownLat = lat;
             lastKnownLon = lon;
@@ -1118,6 +1198,35 @@ public final class NavigationSession {
         return anchorLabel;
     }
 
+    /** Monotonic time a GPS fix last arrived; 0 or less if none since listening began. */
+    public synchronized long getLastGpsFixArrivalMs() {
+        return lastGpsFixArrivalMs;
+    }
+
+    public synchronized boolean isLocationListening() {
+        return locationRegistered;
+    }
+
+    /** Satellites used in the last fix, or {@link LocationStatus#SATELLITES_UNKNOWN}. */
+    public synchronized int getSatellitesUsed() {
+        return satellitesUsed;
+    }
+
+    /** Satellites with a signal, or {@link LocationStatus#SATELLITES_UNKNOWN}. */
+    public synchronized int getSatellitesVisible() {
+        return satellitesVisible;
+    }
+
+    private void notifyLocationStatusChanged() {
+        UiListener listener;
+        synchronized (this) {
+            listener = uiListener;
+        }
+        if (listener != null) {
+            listener.onLocationStatusChanged();
+        }
+    }
+
     public synchronized boolean hasEffectiveOrigin() {
         return hasManualAnchor || hasLastKnownLoc;
     }
@@ -1142,10 +1251,12 @@ public final class NavigationSession {
 
         @Override
         public void onProviderEnabled(String provider) {
+            notifyLocationStatusChanged();
         }
 
         @Override
         public void onProviderDisabled(String provider) {
+            notifyLocationStatusChanged();
         }
     }
 

@@ -167,12 +167,16 @@ io.github.drawerdev.pathpocket
 ├── compat/                             // ★ VerifyError 回避用 API 世代別隔離クラス
 │   ├── ApiCompat.java
 │   ├── Api19Saf.java
+│   ├── Api19LocationRequest.java       // 高精度の位置要求（API 19–30、隠しメソッド）
+│   ├── Api19GpsStatus.java             // 衛星の数（API 19–23）
 │   ├── Api23Permission.java
-│   ├── Api24Gnss.java
+│   ├── Api24GnssStatus.java            // 衛星の数（API 24+）
 │   ├── Api26Notification.java
-│   ├── Api31Location.java
+│   ├── Api31LocationRequest.java       // 高精度の位置要求（API 31+）
 │   ├── Api33Notification.java
-│   └── Api34ForegroundLocation.java
+│   ├── Api34ForegroundLocation.java
+│   ├── SatelliteStatus.java            // 衛星の数の API 世代の振り分け
+│   └── LocationAssist.java             // A-GPS 補助コマンド
 │
 └── ui/                                 // ★ 標準 View + XML UI 層（240x320 QVGA 対応）
     ├── MainActivity.java
@@ -181,7 +185,7 @@ io.github.drawerdev.pathpocket
     └── SettingsActivity.java
 ```
 
-### 6.2 API 世代別重要対応（`minSdk 21` 基準、API 19 互換配慮）
+### 6.2 API 世代別重要対応（`minSdk 19`）
 
 | API レベル | 必須対応 |
 | :--- | :--- |
