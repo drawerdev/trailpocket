@@ -41,6 +41,7 @@
     <string name="open_data_manager">Open Data Manager</string>
     <string name="dropped_pin_title">Dropped Pin</string>
     <string name="distance_from_here">From here: %1$s</string>
+    <string name="distance_from_manual">From your hand-set location: %1$s</string>
     <string name="eta_minutes">%1$d min</string>
     <string name="route_summary_format">%1$s (%2$s)</string>
     <string name="route_calculating">Calculating route…</string>
@@ -215,9 +216,17 @@
     <string name="touch_unlock_hint">Touch lock active for pocket/rain.\nLong-press button below to unlock.</string>
     <string name="touch_unlock_button">Hold to unlock</string>
     <string name="anchor_banner_fmt">Anchor: %1$s</string>
-    <string name="anchor_use_gps">Use GPS</string>
-    <string name="anchor_set_here">Set Anchor</string>
+    <string name="anchor_use_gps">Clear anchor</string>
+    <string name="anchor_set_here">Search from here</string>
     <string name="anchor_default_label">Manual anchor</string>
+    <string name="manual_here">I am here</string>
+    <string name="manual_badge">M</string>
+    <string name="manual_banner">Position set by hand (%1$s).</string>
+    <string name="manual_banner_named">Position set by hand: %1$s (%2$s).</string>
+    <string name="manual_age_now">just now</string>
+    <string name="manual_use_gps">Use GPS</string>
+    <string name="manual_replaced_by_gps">Back to the GPS position.</string>
+    <string name="origin_manual">your location (set by hand)</string>
     <string name="distance_from_anchor">From anchor: %1$s</string>
     <string name="map_tapped_road">Road / Way</string>
     <string name="map_tapped_poi">Map Feature</string>

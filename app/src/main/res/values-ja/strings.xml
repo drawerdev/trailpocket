@@ -41,6 +41,7 @@
     <string name="open_data_manager">データ管理を開く</string>
     <string name="dropped_pin_title">指定した地点</string>
     <string name="distance_from_here">現在地から %1$s</string>
+    <string name="distance_from_manual">現在地（手動）から %1$s</string>
     <string name="eta_minutes">%1$d分</string>
     <string name="route_summary_format">%1$s（約 %2$s）</string>
     <string name="route_calculating">経路を計算中…</string>
@@ -212,9 +213,17 @@
     <string name="touch_unlock_hint">誤タッチ防止ロック中\n下のボタンを長押しして解除</string>
     <string name="touch_unlock_button">長押しでロック解除</string>
     <string name="anchor_banner_fmt">基準点: %1$s</string>
-    <string name="anchor_use_gps">GPSに戻す</string>
-    <string name="anchor_set_here">ここを基準点にする</string>
+    <string name="anchor_use_gps">基準点を消す</string>
+    <string name="anchor_set_here">ここから調べる</string>
     <string name="anchor_default_label">手動基準点</string>
+    <string name="manual_here">ここにいる</string>
+    <string name="manual_badge">手</string>
+    <string name="manual_banner">手動で合わせた位置です（%1$s）。</string>
+    <string name="manual_banner_named">手動で合わせた位置です（%1$s・%2$s）。</string>
+    <string name="manual_age_now">たった今</string>
+    <string name="manual_use_gps">GPS に戻す</string>
+    <string name="manual_replaced_by_gps">GPS の位置に戻りました。</string>
+    <string name="origin_manual">現在地（手動）</string>
     <string name="distance_from_anchor">基準点から %1$s</string>
     <string name="map_tapped_road">道路・路線</string>
     <string name="map_tapped_poi">地図上の施設</string>

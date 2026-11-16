@@ -131,6 +131,18 @@ public final class NavigationSession {
     private String lastLocProvider = "";
     /** Monotonic time a GPS fix last arrived (taken or not); 0 if none since listening began. */
     private long lastGpsFixArrivalMs;
+
+    // Hand-set position ("I am here"): held as the current fix with provider FixSelector.MANUAL.
+    private String manualLabel = "";
+    /** A device fix replaced the hand-set position; the UI tells the user once. */
+    private boolean manualReplacedPending;
+    // The device fix held before the hand-set one, restored by "Use GPS".
+    private boolean hasFixBeforeManual;
+    private double latBeforeManual;
+    private double lonBeforeManual;
+    private float accBeforeManual;
+    private long msBeforeManual;
+    private String providerBeforeManual = "";
     private boolean hasLastGpsBearing;
     private float lastGpsBearingDeg;
     private long lastGpsBearingElapsedMs;
@@ -400,22 +412,16 @@ public final class NavigationSession {
                 }
             });
             long nowMs = SystemClock.elapsedRealtime();
-            float maxSpeed = FixSelector.maxSpeedMps(vehicleMode);
             Location taken = null;
             for (Location loc : remembered) {
                 String provider = loc.getProvider() != null ? loc.getProvider() : "";
                 float acc = FixSelector.accuracyOrDefault(loc.hasAccuracy(), loc.getAccuracy());
                 long fixMs = loc.getElapsedRealtimeNanos() / 1000000L;
-                if (!FixSelector.shouldAcceptRemembered(hasLastKnownLoc, lastLocProvider, lastKnownAcc,
-                        lastLocElapsedMs, provider, acc, fixMs, nowMs, maxSpeed)) {
+                if (!acceptAgainstHeldLocked(provider, loc.getLatitude(), loc.getLongitude(), acc, fixMs,
+                        nowMs, true)) {
                     continue;
                 }
-                hasLastKnownLoc = true;
-                lastKnownLat = loc.getLatitude();
-                lastKnownLon = loc.getLongitude();
-                lastKnownAcc = acc;
-                lastLocElapsedMs = fixMs;
-                lastLocProvider = provider;
+                holdFixLocked(loc.getLatitude(), loc.getLongitude(), acc, fixMs, provider);
                 taken = loc;
             }
             return taken;
@@ -424,13 +430,45 @@ public final class NavigationSession {
         }
     }
 
-    private boolean shouldAcceptLocation(Location loc, float acc, long fixMs, long nowMs) {
-        if (loc == null || !BookmarkItem.isValidCoordinate(loc.getLatitude(), loc.getLongitude())) {
+    /**
+     * Whether to take a fix against the one held. A hand-set position has its own rule (a fix must
+     * agree with it), see {@link FixSelector#shouldAcceptAfterManual}.
+     *
+     * @param remembered the fix comes from getLastKnownLocation, so its age does not matter
+     */
+    private boolean acceptAgainstHeldLocked(String provider, double lat, double lon, float acc,
+            long fixMs, long nowMs, boolean remembered) {
+        if (!BookmarkItem.isValidCoordinate(lat, lon)) {
             return false;
         }
-        String provider = loc.getProvider() != null ? loc.getProvider() : "";
+        float maxSpeed = FixSelector.maxSpeedMps(vehicleMode);
+        if (hasLastKnownLoc && FixSelector.MANUAL.equals(lastLocProvider)) {
+            double d = GeoMath.haversineMeters(lastKnownLat, lastKnownLon, lat, lon);
+            return FixSelector.shouldAcceptAfterManual(lastKnownAcc, lastLocElapsedMs, acc, fixMs, nowMs, d,
+                    maxSpeed, remembered ? Long.MAX_VALUE : FixSelector.MAX_AGE_ON_ARRIVAL_MS);
+        }
+        if (remembered) {
+            return FixSelector.shouldAcceptRemembered(hasLastKnownLoc, lastLocProvider, lastKnownAcc,
+                    lastLocElapsedMs, provider, acc, fixMs, nowMs, maxSpeed);
+        }
         return FixSelector.shouldAccept(hasLastKnownLoc, lastLocProvider, lastKnownAcc, lastLocElapsedMs,
-                provider, acc, fixMs, nowMs, FixSelector.maxSpeedMps(vehicleMode));
+                provider, acc, fixMs, nowMs, maxSpeed);
+    }
+
+    /** Makes a fix the held one. Notes when a device fix replaces a hand-set position. */
+    private void holdFixLocked(double lat, double lon, float acc, long fixMs, String provider) {
+        boolean wasManual = hasLastKnownLoc && FixSelector.MANUAL.equals(lastLocProvider);
+        boolean isManual = FixSelector.MANUAL.equals(provider);
+        if (wasManual && !isManual) {
+            manualReplacedPending = true;
+            manualLabel = "";
+        }
+        hasLastKnownLoc = true;
+        lastKnownLat = lat;
+        lastKnownLon = lon;
+        lastKnownAcc = acc;
+        lastLocElapsedMs = fixMs;
+        lastLocProvider = provider != null ? provider : "";
     }
 
     private void handleLocationChanged(Location loc) {
@@ -442,35 +480,25 @@ public final class NavigationSession {
         if (elapsedMs <= 0L) {
             elapsedMs = nowMs;
         }
-        NavigationEngine.NavUpdate update = null;
         boolean triggerApproxWarning = false;
-        double lat;
-        double lon;
-        float acc;
+        double lat = loc.getLatitude();
+        double lon = loc.getLongitude();
+        float acc = FixSelector.accuracyOrDefault(loc.hasAccuracy(), loc.getAccuracy());
         boolean hasBearing = loc.hasBearing();
         float bearingDeg = hasBearing ? loc.getBearing() : 0f;
         boolean hasSpeed = loc.hasSpeed();
         float speedMps = hasSpeed ? loc.getSpeed() : 0f;
-        final int activeGen;
-        boolean shouldTriggerReroute = false;
+        String provider = loc.getProvider() != null ? loc.getProvider() : "";
 
         synchronized (this) {
-            if (LocationManager.GPS_PROVIDER.equals(loc.getProvider())) {
+            if (LocationManager.GPS_PROVIDER.equals(provider)) {
                 // GPS works, even if this fix is not taken: it is not "searching".
                 lastGpsFixArrivalMs = nowMs;
             }
-            acc = FixSelector.accuracyOrDefault(loc.hasAccuracy(), loc.getAccuracy());
-            if (!shouldAcceptLocation(loc, acc, elapsedMs, nowMs)) {
+            if (!acceptAgainstHeldLocked(provider, lat, lon, acc, elapsedMs, nowMs, false)) {
                 return;
             }
-            lat = loc.getLatitude();
-            lon = loc.getLongitude();
-            hasLastKnownLoc = true;
-            lastKnownLat = lat;
-            lastKnownLon = lon;
-            lastKnownAcc = acc;
-            lastLocElapsedMs = elapsedMs;
-            lastLocProvider = loc.getProvider() != null ? loc.getProvider() : "";
+            holdFixLocked(lat, lon, acc, elapsedMs, provider);
             if (hasSpeed && speedMps >= 0.7f && hasBearing && acc <= 35f) {
                 hasLastGpsBearing = true;
                 lastGpsBearingDeg = bearingDeg;
@@ -483,13 +511,30 @@ public final class NavigationSession {
                 approxWarnedThisSession = true;
                 triggerApproxWarning = true;
             }
+        }
+        double ele = loc.hasAltitude() ? loc.getAltitude() : Double.NaN;
+        long utcMs = loc.getTime() > 0L ? loc.getTime() : System.currentTimeMillis();
+        deliverFix(lat, lon, acc, ele, elapsedMs, utcMs, hasBearing, bearingDeg, hasSpeed, speedMps,
+                true, triggerApproxWarning);
+    }
 
+    /**
+     * Hands a fix that was taken to navigation, the track recorder and the UI. Call without the
+     * lock held.
+     *
+     * @param record whether the point may go into a recorded track (a hand-set one may not)
+     */
+    private void deliverFix(double lat, double lon, float acc, double ele, long elapsedMs, long utcMs,
+            boolean hasBearing, float bearingDeg, boolean hasSpeed, float speedMps, boolean record,
+            boolean triggerApproxWarning) {
+        NavigationEngine.NavUpdate update = null;
+        final int activeGen;
+        boolean shouldTriggerReroute = false;
+        synchronized (this) {
             activeGen = routeGeneration;
             if (engine.isActive()) {
                 boolean voiceJa = voiceSpeaker != null && voiceSpeaker.isJapaneseVoiceUsed();
-                double ele = loc.hasAltitude() ? loc.getAltitude() : Double.NaN;
-                long utcMs = loc.getTime() > 0L ? loc.getTime() : System.currentTimeMillis();
-                update = engine.onLocation(lat, lon, ele, elapsedMs, utcMs, voiceJa);
+                update = engine.onLocation(lat, lon, ele, elapsedMs, utcMs, voiceJa, record);
                 latestNavUpdate = update;
 
                 if (update.speakNow && AppPrefs.isVoiceGuidanceEnabled(appContext)) {
@@ -503,9 +548,7 @@ public final class NavigationSession {
                     rerouteInProgress = true;
                     shouldTriggerReroute = true;
                 }
-            } else if (standaloneRecording) {
-                double ele = loc.hasAltitude() ? loc.getAltitude() : Double.NaN;
-                long utcMs = loc.getTime() > 0L ? loc.getTime() : System.currentTimeMillis();
+            } else if (standaloneRecording && record) {
                 recordStandalonePointLocked(lat, lon, ele, acc, utcMs);
             }
         }
@@ -541,6 +584,86 @@ public final class NavigationSession {
                     update
             );
         }
+    }
+
+    /**
+     * "I am here": holds a hand-set position as the current fix, as of now. It ages like any fix,
+     * and a device fix that agrees with it (and is good enough) replaces it. During navigation it
+     * moves the guidance on, but it never goes into a recorded track.
+     *
+     * @param accM  from {@link FixSelector#manualAccuracyM}
+     * @param label name of a nearby landmark, or empty
+     */
+    public void setManualFix(double lat, double lon, float accM, String label) {
+        if (!BookmarkItem.isValidCoordinate(lat, lon)) {
+            return;
+        }
+        long nowMs = SystemClock.elapsedRealtime();
+        synchronized (this) {
+            if (!(hasLastKnownLoc && FixSelector.MANUAL.equals(lastLocProvider))) {
+                hasFixBeforeManual = hasLastKnownLoc;
+                latBeforeManual = lastKnownLat;
+                lonBeforeManual = lastKnownLon;
+                accBeforeManual = lastKnownAcc;
+                msBeforeManual = lastLocElapsedMs;
+                providerBeforeManual = lastLocProvider;
+            }
+            holdFixLocked(lat, lon, Math.max(accM, FixSelector.MANUAL_MIN_ACCURACY_M), nowMs, FixSelector.MANUAL);
+            manualLabel = label != null ? label : "";
+            manualReplacedPending = false;
+        }
+        deliverFix(lat, lon, Math.max(accM, FixSelector.MANUAL_MIN_ACCURACY_M), Double.NaN, nowMs,
+                System.currentTimeMillis(), false, 0f, false, 0f, false, false);
+    }
+
+    /**
+     * "Use GPS": drops the hand-set position and goes back to the device fix held before it (which
+     * may be old, and is then shown as old). With none, no fix is held until the next one arrives.
+     *
+     * @return true if a fix is held afterwards
+     */
+    public synchronized boolean clearManualFix() {
+        if (!(hasLastKnownLoc && FixSelector.MANUAL.equals(lastLocProvider))) {
+            return hasLastKnownLoc;
+        }
+        manualLabel = "";
+        manualReplacedPending = false;
+        if (hasFixBeforeManual) {
+            hasLastKnownLoc = true;
+            lastKnownLat = latBeforeManual;
+            lastKnownLon = lonBeforeManual;
+            lastKnownAcc = accBeforeManual;
+            lastLocElapsedMs = msBeforeManual;
+            lastLocProvider = providerBeforeManual;
+        } else {
+            hasLastKnownLoc = false;
+            lastLocElapsedMs = 0L;
+            lastLocProvider = "";
+        }
+        hasFixBeforeManual = false;
+        return hasLastKnownLoc;
+    }
+
+    public synchronized boolean isManualFix() {
+        return hasLastKnownLoc && FixSelector.MANUAL.equals(lastLocProvider);
+    }
+
+    public synchronized String getManualLabel() {
+        return manualLabel;
+    }
+
+    /** Names the hand-set position once a nearby landmark is found, if it is still the one held. */
+    public synchronized void setManualLabelIfAt(double lat, double lon, String label) {
+        if (isManualFix() && lastKnownLat == lat && lastKnownLon == lon && label != null) {
+            manualLabel = label;
+        }
+    }
+
+    /** @return true once after a device fix replaced the hand-set position */
+    public synchronized boolean consumeManualReplaced() {
+        boolean was = manualReplacedPending;
+        manualReplacedPending = false;
+        return was;
     }
 
     private void recordStandalonePointLocked(double lat, double lon, double ele, float acc, long utcMs) {

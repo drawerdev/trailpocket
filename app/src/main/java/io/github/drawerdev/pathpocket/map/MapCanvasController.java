@@ -10,7 +10,10 @@ import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.mapsforge.core.graphics.Align;
 import org.mapsforge.core.graphics.Cap;
+import org.mapsforge.core.graphics.FontFamily;
+import org.mapsforge.core.graphics.FontStyle;
 import org.mapsforge.core.graphics.Color;
 import org.mapsforge.core.graphics.Join;
 import org.mapsforge.core.graphics.Path;
@@ -103,6 +106,8 @@ public final class MapCanvasController {
     private int trackPointCount;
     private LocationMarkerLayer myLocationLayer;
     private boolean pendingMyLocationStale;
+    private boolean pendingMyLocationManual;
+    private String pendingMyLocationBadge = "";
     private Marker pinMarker;
     private org.mapsforge.core.graphics.Bitmap pinBitmap;
     private String themeMode = AppPrefs.THEME_LIGHT;
@@ -979,6 +984,7 @@ public final class MapCanvasController {
         if (myLocationLayer == null) {
             myLocationLayer = new LocationMarkerLayer();
             myLocationLayer.setStale(pendingMyLocationStale);
+            myLocationLayer.setManual(pendingMyLocationManual, pendingMyLocationBadge);
             myLocationLayer.update(pos, accuracyMeters, updateHeading ? headingDegrees : Float.NaN);
             layers.add(myLocationLayer);
         } else {
@@ -1004,6 +1010,38 @@ public final class MapCanvasController {
         if (myLocationLayer.setStale(stale)) {
             mapView.repaint();
         }
+    }
+
+    /**
+     * Draws the location marker as hand-set (hollow, with {@code badge} beside it) or as a device
+     * fix. Kept until changed, like the stale look.
+     */
+    public void setMyLocationManual(boolean manual, String badge) {
+        pendingMyLocationManual = manual;
+        pendingMyLocationBadge = badge;
+        if (myLocationLayer != null && myLocationLayer.setManual(manual, badge)) {
+            mapView.repaint();
+        }
+    }
+
+    /** Removes the location marker until the next {@link #showMyLocation}. */
+    public void hideMyLocation() {
+        if (myLocationLayer != null) {
+            mapView.getLayerManager().getLayers().remove(myLocationLayer);
+            myLocationLayer = null;
+            mapView.repaint();
+        }
+    }
+
+    /** Ground resolution at the map center, in meters per screen pixel; NaN if unknown. */
+    public double metersPerPixelAtCenter() {
+        LatLong center = getCenter();
+        if (center == null) {
+            return Double.NaN;
+        }
+        int tileSize = mapView.getModel().displayModel.getTileSize();
+        long mapSize = MercatorProjection.getMapSize((byte) getZoomLevel(), tileSize);
+        return MercatorProjection.calculateGroundResolution(center.latitude, mapSize);
     }
 
     public void updateMyLocationHeading(float headingDegrees) {
@@ -1405,12 +1443,17 @@ public final class MapCanvasController {
         private final org.mapsforge.core.graphics.Paint arrowStrokePaint;
         private final org.mapsforge.core.graphics.Paint dotFillPaint;
         private final org.mapsforge.core.graphics.Paint dotStrokePaint;
+        private final org.mapsforge.core.graphics.Paint badgeFillPaint;
+        private final org.mapsforge.core.graphics.Paint badgeStrokePaint;
         private final Path reusablePath;
 
         private LatLong latLong;
         private float accuracyMeters;
         private float headingDegrees = Float.NaN;
         private boolean stale;
+        /** Set by hand: drawn as a hollow dot with a small badge. */
+        private boolean manual;
+        private String badge = "";
 
         LocationMarkerLayer() {
             AndroidGraphicFactory gf = AndroidGraphicFactory.INSTANCE;
@@ -1445,6 +1488,18 @@ public final class MapCanvasController {
             dotStrokePaint.setColor(Color.WHITE);
             dotStrokePaint.setStyle(Style.STROKE);
 
+            badgeFillPaint = gf.createPaint();
+            badgeFillPaint.setColor(0xFF1A73E8);
+            badgeFillPaint.setStyle(Style.FILL);
+            badgeFillPaint.setTextAlign(Align.CENTER);
+            badgeFillPaint.setTypeface(FontFamily.DEFAULT, FontStyle.BOLD);
+
+            badgeStrokePaint = gf.createPaint();
+            badgeStrokePaint.setColor(Color.WHITE);
+            badgeStrokePaint.setStyle(Style.STROKE);
+            badgeStrokePaint.setTextAlign(Align.CENTER);
+            badgeStrokePaint.setTypeface(FontFamily.DEFAULT, FontStyle.BOLD);
+
             reusablePath = gf.createPath();
         }
 
@@ -1464,6 +1519,23 @@ public final class MapCanvasController {
                 return false;
             }
             this.stale = stale;
+            applyColors();
+            return true;
+        }
+
+        /** @return true when the look changed */
+        synchronized boolean setManual(boolean manual, String badge) {
+            String b = badge != null ? badge : "";
+            if (this.manual == manual && this.badge.equals(b)) {
+                return false;
+            }
+            this.manual = manual;
+            this.badge = b;
+            applyColors();
+            return true;
+        }
+
+        private void applyColors() {
             // Blue for a current fix; grey (and fainter) for an old one.
             int solid = stale ? STALE_MARKER_COLOR : FRESH_MARKER_COLOR;
             int rgb = solid & 0x00FFFFFF;
@@ -1471,8 +1543,10 @@ public final class MapCanvasController {
             accStrokePaint.setColor((stale ? 0x44000000 : 0x55000000) | rgb);
             conePaint.setColor((stale ? 0x33000000 : 0x44000000) | rgb);
             arrowFillPaint.setColor(solid);
-            dotFillPaint.setColor(solid);
-            return true;
+            badgeFillPaint.setColor(solid);
+            // A hand-set position is hollow: white inside, ringed in the marker colour.
+            dotFillPaint.setColor(manual ? 0xFFFFFFFF : solid);
+            dotStrokePaint.setColor(manual ? solid : 0xFFFFFFFF);
         }
 
         synchronized void updatePosition(LatLong pos, float accuracyMeters) {
@@ -1505,10 +1579,14 @@ public final class MapCanvasController {
             LatLong pos;
             float acc;
             float heading;
+            boolean isManual;
+            String badgeText;
             synchronized (this) {
                 pos = this.latLong;
                 acc = this.accuracyMeters;
                 heading = this.headingDegrees;
+                isManual = this.manual;
+                badgeText = this.badge;
             }
             if (pos == null || displayModel == null) {
                 return;
@@ -1580,10 +1658,23 @@ public final class MapCanvasController {
                 canvas.drawPath(reusablePath, arrowStrokePaint);
             }
 
-            dotStrokePaint.setStrokeWidth(Math.max(1.8f * scale, dotRadiusPx * 0.22f));
+            float ring = isManual ? Math.max(2.5f * scale, dotRadiusPx * 0.36f)
+                    : Math.max(1.8f * scale, dotRadiusPx * 0.22f);
+            dotStrokePaint.setStrokeWidth(ring);
             int dotInt = Math.max(3, (int) Math.round(dotRadiusPx));
             canvas.drawCircle(cxInt, cyInt, dotInt, dotFillPaint);
             canvas.drawCircle(cxInt, cyInt, dotInt, dotStrokePaint);
+
+            if (isManual && badgeText != null && !badgeText.isEmpty()) {
+                float textSize = Math.max(10f * scale, dotRadiusPx * 1.1f);
+                badgeFillPaint.setTextSize(textSize);
+                badgeStrokePaint.setTextSize(textSize);
+                badgeStrokePaint.setStrokeWidth(Math.max(2f * scale, textSize * 0.18f));
+                int bx = (int) Math.round(cx + dotRadiusPx * 2.2);
+                int by = (int) Math.round(cy + dotRadiusPx * 2.0);
+                canvas.drawText(badgeText, bx, by, badgeStrokePaint);
+                canvas.drawText(badgeText, bx, by, badgeFillPaint);
+            }
         }
     }
 

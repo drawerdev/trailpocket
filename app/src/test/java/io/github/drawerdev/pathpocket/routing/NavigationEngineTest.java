@@ -32,6 +32,22 @@ public class NavigationEngineTest {
     }
 
     @Test
+    public void handSetPointMovesGuidanceButIsNotRecorded() {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(buildNorthboundRoute(new ArrayList<TurnCue>()), 0.01, 0.0);
+
+        NavigationEngine.NavUpdate walked = engine.onLocation(0.001, 0.0, 0.0, 100_000L, 1L, false, true);
+        assertTrue(walked.recordedPointAdded);
+        assertEquals(1, engine.getRecordedTrackCount());
+
+        NavigationEngine.NavUpdate handSet = engine.onLocation(0.005, 0.0, Double.NaN, 101_000L, 2L, false, false);
+        assertFalse(handSet.recordedPointAdded);
+        assertEquals(1, engine.getRecordedTrackCount());
+        // Guidance still follows the hand-set point: the remaining distance shrank.
+        assertTrue(handSet.remainingRouteMeters < walked.remainingRouteMeters);
+    }
+
+    @Test
     public void inactiveEngineReturnsInactiveUpdate() {
         NavigationEngine engine = new NavigationEngine();
         assertFalse(engine.isActive());

@@ -20,6 +20,14 @@ public class LocationStatusTest {
     }
 
     @Test
+    public void manualComesBeforeEverything() {
+        assertEquals(LocationStatus.MANUAL, LocationStatus.status(true, LocationFreshness.SOURCES_NONE,
+                true, true, false, 0L, true, NOW, 30f, NOW));
+        assertEquals(LocationStatus.SEARCHING, LocationStatus.status(false, OK,
+                true, true, true, 0L, false, 0L, 0f, NOW));
+    }
+
+    @Test
     public void searchingWithoutAnyGpsFix() {
         assertEquals(LocationStatus.SEARCHING, LocationStatus.status(OK,
                 true, true, true, 0L, false, 0L, 0f, NOW));

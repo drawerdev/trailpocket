@@ -17,6 +17,11 @@ public final class LocationStatus {
     public static final int SEARCHING = 3;
     /** The current fix is fresh but rough. */
     public static final int ROUGH = 4;
+    /**
+     * The position was set by hand. Comes before everything else: the user chose it knowing the
+     * device could not tell, so settings and satellites would only repeat that.
+     */
+    public static final int MANUAL = 5;
 
     /** GPS that has given no fix for this long counts as searching. */
     public static final long SEARCHING_AFTER_MS = 10000L;
@@ -40,6 +45,15 @@ public final class LocationStatus {
      * @param fixAccM        its accuracy
      * @param nowMs          monotonic time now
      */
+    /** As {@link #status}, but {@link #MANUAL} while a hand-set position is held. */
+    public static int status(boolean manual, int sources, boolean listening, boolean fineGranted,
+            boolean gpsEnabled, long lastGpsFixMs, boolean hasFix, long fixMs, float fixAccM, long nowMs) {
+        if (manual) {
+            return MANUAL;
+        }
+        return status(sources, listening, fineGranted, gpsEnabled, lastGpsFixMs, hasFix, fixMs, fixAccM, nowMs);
+    }
+
     public static int status(int sources, boolean listening, boolean fineGranted, boolean gpsEnabled,
             long lastGpsFixMs, boolean hasFix, long fixMs, float fixAccM, long nowMs) {
         if (sources == LocationFreshness.SOURCES_NONE) {

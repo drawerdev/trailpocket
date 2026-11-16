@@ -111,6 +111,52 @@ public class FixSelectorTest {
         assertTrue(live("gps", 5f, T0, "network", 30f, T0 + 5000L, BIKE));
     }
 
+    private static boolean afterManual(float manualAcc, float acc, long sinceMs, double distM) {
+        long fixMs = T0 + sinceMs;
+        return FixSelector.shouldAcceptAfterManual(manualAcc, T0, acc, fixMs, fixMs, distM, WALK,
+                FixSelector.MAX_AGE_ON_ARRIVAL_MS);
+    }
+
+    @Test
+    public void manualAccuracyFollowsZoom() {
+        // 0.5 m per pixel, 12.6 px per mm (320 dpi): 5 mm covers about 31 m.
+        assertEquals(31.5f, FixSelector.manualAccuracyM(0.5, 12.6), 0.01f);
+        // Zoomed far in: never sharper than 15 m.
+        assertEquals(15f, FixSelector.manualAccuracyM(0.1, 12.6), 0f);
+        assertEquals(15f, FixSelector.manualAccuracyM(Double.NaN, 12.6), 0f);
+    }
+
+    @Test
+    public void gpsThatAgreesWithManualIsTaken() {
+        // Hand-set 30 m; a GPS fix of 8 m lying 12 m away, 2 s later.
+        assertTrue(afterManual(30f, 8f, 2000L, 12.0));
+    }
+
+    @Test
+    public void sharpGpsThatDisagreesWithManualIsHeldBack() {
+        // GPS claims 8 m but lies 300 m away: the user said otherwise a moment ago.
+        assertFalse(afterManual(30f, 8f, 2000L, 300.0));
+        assertFalse(afterManual(30f, 8f, 120000L, 300.0));
+    }
+
+    @Test
+    public void disagreementLoosensWithTime() {
+        // After 140 s on foot the grown error is 310 m: 300 m away is now within reach.
+        assertTrue(afterManual(30f, 8f, 140000L, 300.0));
+    }
+
+    @Test
+    public void roughNetworkDoesNotReplaceManual() {
+        // A 200 m network fix agrees (it is near), but is far rougher than the hand-set 30 m.
+        assertFalse(afterManual(30f, 200f, 5000L, 20.0));
+    }
+
+    @Test
+    public void fixFromBeforeManualIsDropped() {
+        assertFalse(afterManual(30f, 5f, 0L, 1.0));
+        assertFalse(afterManual(30f, 5f, -1000L, 1.0));
+    }
+
     @Test
     public void betterFixFromOtherProviderIsTaken() {
         assertTrue(live("gps", 40f, T0, "network", 20f, T0 + 1000L, WALK));

@@ -304,12 +304,30 @@ public final class NavigationEngine {
             long utcTimeMs,
             boolean japanese
     ) {
+        return onLocation(lat, lon, ele, monotonicNowMs, utcTimeMs, japanese, true);
+    }
+
+    /**
+     * @param record whether the point may go into the recorded track; false for a position the
+     *               user set by hand, which moves the guidance on but was not walked as a line
+     */
+    public synchronized NavUpdate onLocation(
+            double lat,
+            double lon,
+            double ele,
+            long monotonicNowMs,
+            long utcTimeMs,
+            boolean japanese,
+            boolean record
+    ) {
         if (!active) {
             return new NavUpdate(false, false, false, null, 0.0, 0.0, false, "");
         }
 
         boolean pointAdded = false;
-        if (recordedTrack.isEmpty()) {
+        if (!record) {
+            // Not recorded.
+        } else if (recordedTrack.isEmpty()) {
             recordedTrack.add(new double[] { lat, lon, ele, (double) utcTimeMs });
             pointAdded = true;
         } else {

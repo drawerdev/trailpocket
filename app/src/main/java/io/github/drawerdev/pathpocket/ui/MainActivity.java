@@ -60,6 +60,7 @@ import io.github.drawerdev.pathpocket.compat.Api33Notification;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.compat.LocationAssist;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
+import io.github.drawerdev.pathpocket.core.FixSelector;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
 import io.github.drawerdev.pathpocket.core.LocationFilter;
@@ -180,6 +181,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private Button btnBookmarkToggle;
     private View sheetExtraRow;
     private Button btnSheetAnchor;
+    private Button btnSheetHere;
+    /** The location banner's button says "Use GPS" (hand-set position) rather than "Settings". */
+    private boolean locationBannerOffersGps;
     private Button btnSheetReverse;
     private Button btnSheetEditBookmark;
 
@@ -426,7 +430,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnLocationSettings.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openLocationSettings();
+                if (locationBannerOffersGps) {
+                    useGpsInsteadOfManual();
+                } else {
+                    openLocationSettings();
+                }
             }
         });
         txtAnchorBanner = (TextView) findViewById(R.id.txt_anchor_banner);
@@ -471,6 +479,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnBookmarkToggle = (Button) findViewById(R.id.btn_bookmark_toggle);
         sheetExtraRow = findViewById(R.id.sheet_extra_row);
         btnSheetAnchor = (Button) findViewById(R.id.btn_sheet_anchor);
+        btnSheetHere = (Button) findViewById(R.id.btn_sheet_here);
         btnSheetReverse = (Button) findViewById(R.id.btn_sheet_reverse);
         btnSheetEditBookmark = (Button) findViewById(R.id.btn_sheet_edit_bookmark);
 
@@ -581,8 +590,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 if (center == null) {
                     return;
                 }
-                setManualAnchorWithLabelLookup(center.latitude, center.longitude,
-                        getString(R.string.anchor_default_label));
+                setManualFixAt(center.latitude, center.longitude, null);
             }
         });
 
@@ -770,6 +778,16 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             }
         });
 
+        btnSheetHere.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!navSession.hasSelection()) {
+                    return;
+                }
+                setManualFixAt(navSession.getSelLat(), navSession.getSelLon(), navSession.getSelName());
+            }
+        });
+
         btnSheetAnchor.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -925,6 +943,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         updateNavButtonVisuals(navActive);
 
         btnSheetAnchor.setVisibility((!sheetCollapsed && !navActive) ? View.VISIBLE : View.GONE);
+        btnSheetHere.setVisibility(!sheetCollapsed ? View.VISIBLE : View.GONE);
         btnSheetReverse.setVisibility((!sheetCollapsed && canReverse) ? View.VISIBLE : View.GONE);
         btnSheetEditBookmark.setVisibility((!sheetCollapsed && hasBookmark) ? View.VISIBLE : View.GONE);
         boolean anyExtra = (!sheetCollapsed && !navActive);
@@ -1206,7 +1225,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             return getString(R.string.origin_anchor);
         }
         if (navSession.isFollowLocation() && navSession.hasLastKnownLocation()) {
-            return getString(R.string.origin_gps);
+            return getString(navSession.isManualFix() ? R.string.origin_manual : R.string.origin_gps);
         }
         return getString(R.string.origin_map_center);
     }
@@ -1280,6 +1299,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         txtOsmAttribution.setTextColor(getResources().getColor(
                 eink ? R.color.pp_eink_fg : R.color.pp_text_secondary));
         btnSheetAnchor.setBackgroundResource(eink ? R.drawable.bg_eink_panel : R.drawable.bg_chip);
+        btnSheetHere.setBackgroundResource(eink ? R.drawable.bg_eink_panel : R.drawable.bg_chip);
         btnSheetReverse.setBackgroundResource(eink ? R.drawable.bg_eink_panel : R.drawable.bg_chip);
         btnSheetEditBookmark.setBackgroundResource(eink ? R.drawable.bg_eink_panel : R.drawable.bg_chip);
 
@@ -1344,12 +1364,67 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         boolean anchored = navSession.hasManualAnchor();
         boolean showCrosshair = !navActive && (!navSession.isFollowLocation() || !navSession.hasLastKnownLocation());
         crosshairOverlay.setVisibility(showCrosshair ? View.VISIBLE : View.GONE);
-        btnSetAnchorCenter.setVisibility((showCrosshair && !anchored) ? View.VISIBLE : View.GONE);
+        btnSetAnchorCenter.setVisibility(showCrosshair ? View.VISIBLE : View.GONE);
         if (anchored) {
             anchorBannerPanel.setVisibility(View.VISIBLE);
             txtAnchorBanner.setText(getString(R.string.anchor_banner_fmt, navSession.getAnchorLabel()));
         } else {
             anchorBannerPanel.setVisibility(View.GONE);
+        }
+    }
+
+    /**
+     * "I am here": holds a hand-set position as the current one. Its accuracy comes from the zoom
+     * it is aimed at. Without a name, the nearest landmark is looked up to label it.
+     */
+    private void setManualFixAt(final double lat, final double lon, String knownLabel) {
+        double metersPerPixel = mapController.metersPerPixelAtCenter();
+        float pixelsPerMm = getResources().getDisplayMetrics().densityDpi / 25.4f;
+        float acc = FixSelector.manualAccuracyM(metersPerPixel, pixelsPerMm);
+        String label = knownLabel != null ? knownLabel.trim() : "";
+        navSession.setFollowLocation(true);
+        userRequestedMyLocation = true;
+        navSession.setManualFix(lat, lon, acc, label);
+        updateCrosshairAndAnchorUi();
+        refreshLocationStatusUi();
+        if (navSession.hasSelection()) {
+            updateSubtitleForSelection();
+        }
+        if (!label.isEmpty()) {
+            return;
+        }
+        mapController.resolveNearestLabelAsync(lat, lon, new MapCanvasController.OnNearestLabelListener() {
+            @Override
+            public void onNearestLabelResolved(double qLat, double qLon, MapFileSearcher.TapMatch match) {
+                if (isFinishing() || isDestroyed() || match == null || match.name.isEmpty()) {
+                    return;
+                }
+                if (GeoMath.haversineMeters(lat, lon, qLat, qLon) <= 5.0) {
+                    navSession.setManualLabelIfAt(lat, lon, match.name);
+                    refreshLocationStatusUi();
+                }
+            }
+        });
+    }
+
+    /** "Use GPS": drops the hand-set position and shows the device fix held before it, if any. */
+    private void useGpsInsteadOfManual() {
+        boolean hasFix = navSession.clearManualFix();
+        if (hasFix) {
+            mapController.showMyLocation(navSession.getLastKnownLat(), navSession.getLastKnownLon(),
+                    navSession.getLastKnownAcc(), getActiveHeadingDeg());
+            if (navSession.isFollowLocation() && !navSession.hasManualAnchor()) {
+                mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
+            }
+            hasLastDrawnFix = false;
+        } else {
+            mapController.hideMyLocation();
+            hasLastDrawnFix = false;
+        }
+        refreshLocationStatusUi();
+        updateCrosshairAndAnchorUi();
+        if (navSession.hasSelection()) {
+            updateSubtitleForSelection();
         }
     }
 
@@ -1777,7 +1852,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     navSession.getLastKnownLat(), navSession.getLastKnownLon(), sLat, sLon);
             String distStr = GeoMath.formatDistance(dist, japanese);
             String card = GeoMath.formatBearingCardinal(bearing, japanese);
-            baseLine = getString(R.string.distance_from_here, distStr + " (" + card + ")");
+            baseLine = getString(navSession.isManualFix() ? R.string.distance_from_manual : R.string.distance_from_here,
+                    distStr + " (" + card + ")");
         } else {
             LatLong center = mapController != null ? mapController.getCenter() : null;
             if (center != null && GeoMath.haversineMeters(center.latitude, center.longitude, sLat, sLon) >= 15.0) {
@@ -2138,15 +2214,39 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         mapController.setMyLocationStale(stale);
 
-        int status = LocationStatus.OK;
+        boolean manual = navSession.isManualFix();
+        mapController.setMyLocationManual(manual, getString(R.string.manual_badge));
+        if (navSession.consumeManualReplaced()) {
+            Toast.makeText(this, R.string.manual_replaced_by_gps, Toast.LENGTH_SHORT).show();
+        }
+
+        int status = manual ? LocationStatus.MANUAL : LocationStatus.OK;
         if (permitted) {
             boolean fineGranted = !ApiCompat.isAtLeast(23) || Api23Permission.hasFineLocationPermission(this);
-            status = LocationStatus.status(sources, navSession.isLocationListening(), fineGranted,
+            status = LocationStatus.status(manual, sources, navSession.isLocationListening(), fineGranted,
                     NavigationSession.isGpsEnabled(this), navSession.getLastGpsFixArrivalMs(),
                     hasFix, navSession.getLastLocElapsedMs(), navSession.getLastKnownAcc(), nowMs);
         }
 
         StringBuilder text = new StringBuilder();
+        if (status == LocationStatus.MANUAL) {
+            String label = navSession.getManualLabel();
+            String age = (ageMs >= 0L && ageMs < 60000L)
+                    ? getString(R.string.manual_age_now) : formatLocationAge(Math.max(0L, ageMs));
+            if (label == null || label.isEmpty()) {
+                text.append(getString(R.string.manual_banner, age));
+            } else {
+                text.append(getString(R.string.manual_banner_named, label, age));
+            }
+            txtLocationBanner.setText(text);
+            locationBannerOffersGps = true;
+            btnLocationSettings.setText(R.string.manual_use_gps);
+            btnLocationSettings.setVisibility(View.VISIBLE);
+            locationBannerPanel.setVisibility(View.VISIBLE);
+            return;
+        }
+        locationBannerOffersGps = false;
+        btnLocationSettings.setText(R.string.location_banner_settings);
         switch (status) {
             case LocationStatus.NONE:
                 text.append(getString(R.string.location_banner_none));
