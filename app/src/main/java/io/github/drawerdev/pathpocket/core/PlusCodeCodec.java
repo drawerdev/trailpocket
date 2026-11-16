@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.drawerdev.pathpocket.core;
 
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -324,7 +325,7 @@ public final class PlusCodeCodec {
         if (query == null) {
             return null;
         }
-        String trimmed = query.trim();
+        String trimmed = normalizeQuery(query).trim();
         if (trimmed.isEmpty()) {
             return null;
         }
@@ -384,6 +385,46 @@ public final class PlusCodeCodec {
         }
 
         return null;
+    }
+
+    /**
+     * Turns what a Japanese keyboard types into plain ASCII for the parsers: full-width digits,
+     * period, comma, plus, minus, colon, letters and space (NFKC), the ideographic comma "、",
+     * and the other dash and prime signs people paste.
+     */
+    static String normalizeQuery(String query) {
+        // Map the signs first: NFKC would turn a double prime into two primes.
+        StringBuilder out = new StringBuilder(query.length());
+        for (int i = 0; i < query.length(); i++) {
+            char c = query.charAt(i);
+            switch (c) {
+                case '、': // ideographic comma
+                    out.append(',');
+                    break;
+                case '−': // minus sign
+                case '‐': // hyphen
+                case '‑': // non-breaking hyphen
+                case '‒': // figure dash
+                case '–': // en dash
+                case '—': // em dash
+                case 'ー': // katakana long vowel mark, often typed for minus
+                    out.append('-');
+                    break;
+                case '′': // prime
+                case '’': // right single quotation mark
+                    out.append('\'');
+                    break;
+                case '″': // double prime
+                case '”': // right double quotation mark
+                    out.append('"');
+                    break;
+                default:
+                    out.append(c);
+                    break;
+            }
+        }
+        // Full-width digits, letters, period, comma, plus, minus and space become ASCII.
+        return Normalizer.normalize(out, Normalizer.Form.NFKC);
     }
 
     private static ParsedCoordinate parseGeoUri(String trimmed) {
