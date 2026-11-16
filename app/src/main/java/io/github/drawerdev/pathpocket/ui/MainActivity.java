@@ -26,6 +26,7 @@ import android.view.MenuItem;
 import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
@@ -941,8 +942,22 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnVoice.setContentDescription(getString(on ? R.string.voice_turn_off : R.string.voice_turn_on));
     }
 
+    /**
+     * Keeps the screen on while navigating, so the route and the next turn stay in sight without
+     * touching the device. The flag belongs to this window: it is dropped when the app leaves
+     * the screen, and the device's own timeout applies again once navigation ends.
+     */
+    private void updateKeepScreenOn() {
+        if (navSession.isNavActive()) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
     private void applySheetState() {
         updateVoiceButtonUi();
+        updateKeepScreenOn();
         boolean visible = navSession.hasSelection();
         bottomSheetScroll.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) {
