@@ -107,6 +107,7 @@ public final class StorageLocator {
                 }
             }
         }
+        result = dedupeSameFiles(result);
         Collections.sort(result, new Comparator<File>() {
             @Override
             public int compare(File a, File b) {
@@ -118,6 +119,26 @@ public final class StorageLocator {
             }
         });
         return result;
+    }
+
+    /**
+     * Drops files that are the same file seen through another path. Some devices give the same
+     * folder under two names that canonical paths do not join (VFD 200: /storage/sdcard0 is a
+     * link to /storage/emulated/legacy, and getExternalFilesDirs also returns
+     * /storage/emulated/0), so every map was listed, opened and read twice. Files with the same
+     * name, size and modification time are taken as one; the first (primary storage) is kept.
+     */
+    static List<File> dedupeSameFiles(List<File> files) {
+        List<File> out = new ArrayList<File>(files.size());
+        Set<String> seen = new HashSet<String>();
+        for (int i = 0; i < files.size(); i++) {
+            File f = files.get(i);
+            String key = f.getName() + '/' + f.length() + '/' + f.lastModified();
+            if (seen.add(key)) {
+                out.add(f);
+            }
+        }
+        return out;
     }
 
     public static boolean isExternalStorageWritable() {

@@ -144,12 +144,17 @@ public final class MapCanvasController {
     static final int LOW_MEMORY_CLASS_MB = 64;
 
     /**
-     * Lowest zoom the map may be drawn at. On a small heap, tiles at zoom 7 and 8 hold too much
-     * map data to draw (VFD 200, 48 MB: 36 MB at zoom 7, 44 MB at zoom 8 with one thread; zoom 9
-     * 32 MB, zoom 10 15 MB), so those devices stop at zoom 9, about 80 km across a 320 px screen.
+     * Lowest zoom the map may be drawn at. Drawing one tile at zoom 7 to 10 can hold tens of MB
+     * of map data (VFD 200 with a 48 MB heap and one drawing thread: up to 47 MB at zoom 8 over
+     * Shikoku and at zoom 9 and 10 over Tokyo). The app asks for a large heap
+     * (android:largeHeap, 128 MB on the VFD 200); where the heap it actually gets is still 64 MB
+     * or less, the map stops at zoom 11 (about 20 km across a 320 px screen), where tiles stayed
+     * below 30 MB.
+     *
+     * @param maxHeapMb Runtime.maxMemory() in MB: the heap this process may really use
      */
-    static byte minZoomFor(int memClassMb) {
-        return memClassMb <= LOW_MEMORY_CLASS_MB ? (byte) 9 : (byte) 3;
+    static byte minZoomFor(long maxHeapMb) {
+        return maxHeapMb <= LOW_MEMORY_CLASS_MB ? (byte) 11 : (byte) 3;
     }
 
     private static int getMemoryClassMb(Context context) {
@@ -204,7 +209,8 @@ public final class MapCanvasController {
         mapView.getMapScaleBar().setVisible(true);
         mapView.getMapScaleBar().setScaleBarPosition(MapScaleBar.ScaleBarPosition.BOTTOM_CENTER);
         mapView.setBuiltInZoomControls(false);
-        mapView.getModel().mapViewPosition.setZoomLevelMin(minZoomFor(memClass));
+        mapView.getModel().mapViewPosition.setZoomLevelMin(
+                minZoomFor(Runtime.getRuntime().maxMemory() / (1024L * 1024L)));
         mapView.getModel().mapViewPosition.setZoomLevelMax((byte) 20);
         mapView.setCenter(new LatLong(lat, lon));
         mapView.setZoomLevel((byte) zoom);
