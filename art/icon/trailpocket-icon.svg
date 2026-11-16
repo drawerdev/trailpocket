@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  TrailPocket app icon, master (icon spec v2). 108 x 108 grid.
+  Edit this file first; every other icon file is made from it (see art/icon/README.md).
+  Motif safe area: everything stays inside the circle centred at (54, 54), radius 46.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <rect id="background" width="108" height="108" fill="#16265E"/>
+  <g id="foreground">
+    <!-- Route: start (32,78), two bends, end (70,50). Width 12, sharp corners, round ends. -->
+    <path id="route" d="M32,78 L46,47 L57,64 L70,50" fill="none" stroke="#FFFFFF"
+        stroke-width="12" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="4"/>
+    <!-- Pin: head centre (70,32) radius 16, tip (70,53) over the route end. -->
+    <path id="pin" d="M70,53 L59.63,44.19 A16,16 0 1,1 80.37,44.19 Z" fill="#00C2FF"/>
+  </g>
+</svg>
