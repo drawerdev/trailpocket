@@ -28,11 +28,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import io.github.drawerdev.pathpocket.R;
+import io.github.drawerdev.pathpocket.compat.Api19LocationRequest;
 import io.github.drawerdev.pathpocket.compat.Api23Permission;
+import io.github.drawerdev.pathpocket.compat.Api31LocationRequest;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
@@ -182,20 +185,32 @@ public final class NavigationSession {
             if (locationListener == null) {
                 locationListener = new SessionLocationListener();
             }
-            boolean registeredAny = false;
+            List<String> deviceProviders = null;
             try {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3.0f,
-                        locationListener, Looper.getMainLooper());
-                registeredAny = true;
-            } catch (SecurityException ignored) {
-            } catch (IllegalArgumentException ignored) {
+                deviceProviders = lm.getAllProviders();
+            } catch (Exception ignored) {
             }
-            try {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10.0f,
-                        locationListener, Looper.getMainLooper());
-                registeredAny = true;
-            } catch (SecurityException ignored) {
-            } catch (IllegalArgumentException ignored) {
+            boolean registeredAny = false;
+            for (String provider : LocationFilter.providersToRequest(deviceProviders)) {
+                try {
+                    long interval = LocationFilter.intervalMs(provider);
+                    float minDistance = LocationFilter.MIN_DISTANCE_M;
+                    Looper looper = Looper.getMainLooper();
+                    if (ApiCompat.isAtLeast(31)) {
+                        if (!Api31LocationRequest.requestHighAccuracy(lm, provider, interval, minDistance,
+                                locationListener, looper)) {
+                            continue;
+                        }
+                    } else if (!Api19LocationRequest.requestHighAccuracy(lm, provider, interval,
+                            minDistance, locationListener, looper)) {
+                        lm.requestLocationUpdates(provider, interval, minDistance, locationListener, looper);
+                    }
+                    registeredAny = true;
+                } catch (SecurityException ignored) {
+                    // Coarse-only permission (GPS), or a provider this app may not use.
+                } catch (IllegalArgumentException ignored) {
+                    // The device has no such provider.
+                }
             }
             locationRegistered = registeredAny;
         } catch (Throwable ignored) {
@@ -342,19 +357,8 @@ public final class NavigationSession {
         }
         String provider = loc.getProvider() != null ? loc.getProvider() : "";
         float acc = loc.hasAccuracy() ? loc.getAccuracy() : 50f;
-        long ageSinceLastMs = Math.max(0L, nowElapsedMs - lastLocElapsedMs);
-
-        // Suppress stale or noticeably worse Network jumps shortly after a fresher GPS fix.
-        if (LocationManager.NETWORK_PROVIDER.equals(provider)
-                && LocationManager.GPS_PROVIDER.equals(lastLocProvider)
-                && ageSinceLastMs < 20000L
-                && acc >= lastKnownAcc * 0.8f) {
-            return false;
-        }
-        if (acc > 150f && ageSinceLastMs < 15000L && lastKnownAcc < 50f) {
-            return false;
-        }
-        return true;
+        return LocationFilter.shouldAccept(true, lastLocProvider, lastKnownAcc, lastLocElapsedMs,
+                provider, acc, nowElapsedMs);
     }
 
     private void handleLocationChanged(Location loc) {

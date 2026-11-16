@@ -62,6 +62,7 @@ import io.github.drawerdev.pathpocket.compat.LocationAssist;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.core.LocationFilter;
 import io.github.drawerdev.pathpocket.core.LocationFreshness;
 import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
@@ -214,6 +215,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
     private boolean sheetCollapsed;
     private boolean userRequestedMyLocation;
+    private boolean hasLastDrawnFix;
+    private double lastDrawnLat;
+    private double lastDrawnLon;
+    private float lastDrawnAcc;
     private double myEle = Double.NaN;
     private boolean japanese;
     private AlertDialog activeDialog;
@@ -2221,6 +2226,20 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             lastGpsBearingDeg = bearingDeg;
             lastGpsBearingElapsedMs = elapsedMs;
         }
+        // Fixes now come every second even when standing still. Outside navigation, a fix at the
+        // same spot only refreshes the marker's age; the map is not moved or redrawn.
+        boolean sameSpot = hasLastDrawnFix && !userRequestedMyLocation && !navSession.isNavActive()
+                && LocationFilter.isSameSpot(
+                        GeoMath.haversineMeters(lastDrawnLat, lastDrawnLon, lat, lon),
+                        Math.abs(accuracyMeters - lastDrawnAcc));
+        if (sameSpot) {
+            refreshLocationStatusUi();
+            return;
+        }
+        hasLastDrawnFix = true;
+        lastDrawnLat = lat;
+        lastDrawnLon = lon;
+        lastDrawnAcc = accuracyMeters;
         float activeHeading = getActiveHeadingDeg();
         mapController.showMyLocation(lat, lon, accuracyMeters, activeHeading);
         refreshLocationStatusUi();
