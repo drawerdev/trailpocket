@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 都道府県別（小分け）地図ビルドガイド (`tools/prefecture-maps`)
 
-PathPocket 向けに 47 都道府県別の Mapsforge `.map` を生成するパイプラインです。
+TrailPocket 向けに 47 都道府県別の Mapsforge `.map` を生成するパイプラインです。
 
 ## 設計上の必須仕様
 

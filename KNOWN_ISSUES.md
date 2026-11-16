@@ -1,4 +1,4 @@
-# PathPocket Known Issues & Crash Records
+# TrailPocket Known Issues & Crash Records
 
 ## ISSUE-001: VFD 200 実機で原因不明のプロセス終了・クラッシュダイアログ（再現未確認）
 

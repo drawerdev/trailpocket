@@ -1,4 +1,4 @@
-# PathPocket 詳細設計書 v1.2 — 散歩・サイクリング・防災向け軽量2Dオフライン地図＆ナビ
+# TrailPocket 詳細設計書 v1.2 — 散歩・サイクリング・防災向け軽量2Dオフライン地図＆ナビ
 
 > **文書ステータス**: 詳細設計書 v1.2（実装基準書・Phase 5 差別化仕様統合版）  
 > **作者 / Maintainer**: `drawerdev`  
@@ -24,7 +24,7 @@
 
 | 項目 | 設計仕様 |
 | :--- | :--- |
-| **アプリ名** | **PathPocket** |
+| **アプリ名** | **TrailPocket**（2026-11-16 に PathPocket から改名。パッケージ名・クラス名 `PathPocketApp`・テーマ名・署名の値 `PATHPOCKET_*` は旧名のまま） |
 | **applicationId / namespace** | `io.github.drawerdev.pathpocket` |
 | **ライセンス** | **GPL-3.0-or-later**（`SPDX-License-Identifier: GPL-3.0-or-later`） |
 | **対応 OS 範囲** | `minSdkVersion 21`（Android 5.0）〜 `compileSdkVersion 36` / `targetSdkVersion 36`（Android 16）<br>※ Phase 0 で `minSdk 19` ビルド互換性も検証し、問題無ければ `19` まで対応検討 |
@@ -210,7 +210,7 @@ io.github.drawerdev.pathpocket
 
 ### 8.1 プロダクト・ポジショニング（勝ち筋の定義）
 
-高機能・重量級の汎用オフライン地図（OsmAnd 等：140MB超・情報過多・Android 7.0+）や 3D GPU 必須の地図（Organic Maps 等：OpenGL ES 3.0 必須・約 65MB〜）に対し、PathPocket は以下の独自領域で第1位を目指す：
+高機能・重量級の汎用オフライン地図（OsmAnd 等：140MB超・情報過多・Android 7.0+）や 3D GPU 必須の地図（Organic Maps 等：OpenGL ES 3.0 必須・約 65MB〜）に対し、TrailPocket は以下の独自領域で第1位を目指す：
 
 > **「1MB未満・通信権限ゼロ。古いスマホ・小型機（QVGA）・電子ペーパー（E-Ink）を『都会のデジタルデトックス散歩・サイクリング専用計器・災害サバイバル地図』に変える最軽量ナビ」**
 

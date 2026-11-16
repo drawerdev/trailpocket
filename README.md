@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# PathPocket
+# TrailPocket
 
 完全オフラインで動作する、Android 向けの軽量地図・検索・経路案内アプリです（Android 4.4 / API 19 〜 Android 16 / API 36 対応）。
 
@@ -7,7 +7,7 @@
 
 ## 本物の見分け方（都道府県別配布ファイルの検証 / Verify Downloads First）
 
-PathPocket 向けに配布する地図データファイル（`.map` / `.poi` / `.zip`）は、導入前に必ず配布元ページおよび **`SHA256SUMS.txt` で SHA-256 ハッシュ値を照合**してください。ハッシュが一致しないファイルは破損しているか、第三者により改変されている可能性があるため取り込まないでください。
+TrailPocket 向けに配布する地図データファイル（`.map` / `.poi` / `.zip`）は、導入前に必ず配布元ページおよび **`SHA256SUMS.txt` で SHA-256 ハッシュ値を照合**してください。ハッシュが一致しないファイルは破損しているか、第三者により改変されている可能性があるため取り込まないでください。
 
 - **更新方針**: **更新は不定期**です（特定周期での自動更新・継続配信は約束しません）。
 - **データ日付とライセンス表記**: 各ファイルには **データ日付（例：`2026-11` 時点）** と `© OpenStreetMap contributors (ODbL 1.0)` をファイル内ヘッダおよび `manifest.json` に持たせています。アプリ内の「オフライン地図・データ管理」画面でも確認できます。
@@ -75,7 +75,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 - **地図・POI データ**: **© OpenStreetMap contributors** — Licensed under the **Open Database License (ODbL 1.0)** ([https://www.openstreetmap.org/copyright](https://www.openstreetmap.org/copyright))
 - **地図描画・POI・経路エンジン基盤**: Mapsforge (`LGPL-3.0-or-later`)
-- **PathPocket アプリ本体**: **GPL-3.0-or-later**（全ソースファイルの先頭に `SPDX-License-Identifier: GPL-3.0-or-later` を記載）
+- **TrailPocket アプリ本体**: **GPL-3.0-or-later**（全ソースファイルの先頭に `SPDX-License-Identifier: GPL-3.0-or-later` を記載）
 
 アプリ内では地図画面左下の `© OSM contributors (ODbL)` バッジ、または **設定 > ライセンス・防災注意** から、帰属表記・ロード中 `.map` ファイルのデータ日付・防災注意を確認できます。
 

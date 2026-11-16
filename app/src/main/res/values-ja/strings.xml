@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="app_name">PathPocket</string>
+    <string name="app_name">TrailPocket</string>
     <string name="search_hint">駅・施設・座標・Plus Code検索…</string>
     <string name="menu_button">メニュー</string>
     <string name="clear_button">消去</string>
@@ -74,7 +74,7 @@
     <string name="nav_stop_confirm_stop">終了する</string>
     <string name="nav_stop_confirm_keep">続ける</string>
 
-    <string name="nav_notif_title">PathPocket ナビ案内中</string>
+    <string name="nav_notif_title">TrailPocket ナビ案内中</string>
     <string name="nav_notif_text">目的地まで案内しています</string>
     <string name="nav_notif_channel">ナビ案内・軌跡記録</string>
     <string name="track_recording_on">GPX記録中</string>
@@ -144,7 +144,7 @@
     <string name="data_step_brouter_builtin">[完了] 3. 経路探索: 内蔵ルーター有効（長距離・高低差は BRouter + %1$s）</string>
     <string name="data_brouter_status_builtin">経路探索: 内蔵 .map ルーター有効（15km超の長距離や高低差グラフには BRouter を導入）</string>
     <string name="onboard_title">オフライン地図の初期セットアップ</string>
-    <string name="onboard_desc">PathPocketは外部通信を一切行わない完全オフライン地図です。以下の2ステップで地図・検索・道沿いナビがすべて使えるようになります。</string>
+    <string name="onboard_desc">TrailPocketは外部通信を一切行わない完全オフライン地図です。以下の2ステップで地図・検索・道沿いナビがすべて使えるようになります。</string>
     <string name="onboard_step1_title">手順1：ブラウザで地図をダウンロード</string>
     <string name="onboard_btn_dl_japan">🇯🇵 日本の地図を地域別にダウンロード（60〜300MB）</string>
     <string name="onboard_btn_dl_other">その他の地域・高速検索データ (.poi) を選ぶ…</string>

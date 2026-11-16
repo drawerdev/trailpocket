@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="app_name">PathPocket</string>
+    <string name="app_name">TrailPocket</string>
     <string name="search_hint">Search stations, coords, Plus Code…</string>
     <string name="menu_button">Menu</string>
     <string name="clear_button">Clear</string>
@@ -74,7 +74,7 @@
     <string name="nav_stop_confirm_stop">Stop</string>
     <string name="nav_stop_confirm_keep">Continue</string>
 
-    <string name="nav_notif_title">PathPocket Navigation</string>
+    <string name="nav_notif_title">TrailPocket Navigation</string>
     <string name="nav_notif_text">Guiding to destination</string>
     <string name="nav_notif_channel">Navigation &amp; Tracking</string>
     <string name="track_recording_on">Recording GPX</string>
@@ -147,7 +147,7 @@
     <string name="data_step_brouter_builtin">[OK] 3. Routing: Built-in .map router ready (BRouter + %1$s optional for long range)</string>
     <string name="data_brouter_status_builtin">Routing: Built-in .map router active (install BRouter app for >15 km &amp; elevation)</string>
     <string name="onboard_title">Offline Map Setup (2 Steps)</string>
-    <string name="onboard_desc">PathPocket works 100%% offline with zero internet access. Follow these 2 steps to enable maps, search, and turn-by-turn routing:</string>
+    <string name="onboard_desc">TrailPocket works 100%% offline with zero internet access. Follow these 2 steps to enable maps, search, and turn-by-turn routing:</string>
     <string name="onboard_step1_title">Step 1: Download a Map in Browser</string>
     <string name="onboard_btn_dl_japan">Download Japan Map by Region (Lightweight)</string>
     <string name="onboard_btn_dl_other">Other Regions &amp; POI Search DB (.poi)…</string>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-PathPocket Prefecture-Split Offline Map Builder
+TrailPocket Prefecture-Split Offline Map Builder
 -----------------------------------------------
 Builds buffered prefecture-level Mapsforge (.map) files from a single cached
 Geofabrik extract (`japan-latest.osm.pbf`), embedding:
@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 DEFAULT_SOURCE_URL = "https://download.geofabrik.de/asia/japan-latest.osm.pbf"
-DEFAULT_USER_AGENT = "PathPocket-PrefectureBuilder/1.0 (+https://github.com/drawerdev/pathpocket; offline-map-builder)"
+DEFAULT_USER_AGENT = "TrailPocket-PrefectureBuilder/1.0 (+https://github.com/drawerdev/pathpocket; offline-map-builder)"
 KM_PER_DEGREE_LAT = 111.32
 
 
@@ -290,7 +290,7 @@ def run_build(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build PathPocket buffered prefecture Mapsforge .map files.")
+    parser = argparse.ArgumentParser(description="Build TrailPocket buffered prefecture Mapsforge .map files.")
     parser.add_argument("--source-url", default=DEFAULT_SOURCE_URL, help="Geofabrik Japan PBF URL")
     parser.add_argument("--cache-dir", default="./cache", help="Directory holding cached PBF and HTTP metadata")
     parser.add_argument("--work-dir", default="./work", help="Scratch directory for .poly and extracted .osm.pbf")

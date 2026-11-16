@@ -42,7 +42,7 @@ jobs:
           mkdir -p ~/.openstreetmap/osmosis/plugins
           # Install mapsforge-map-writer plugin for osmosis if not already bundled
           WRITER_VER="0.25.0"
-          curl -fsSL -A "PathPocket-CI/1.0" \
+          curl -fsSL -A "TrailPocket-CI/1.0" \
             "https://repo1.maven.org/maven2/org/mapsforge/mapsforge-map-writer/${WRITER_VER}/mapsforge-map-writer-${WRITER_VER}-jar-with-dependencies.jar" \
             -o "$HOME/.openstreetmap/osmosis/plugins/mapsforge-map-writer-${WRITER_VER}.jar"
 
@@ -71,7 +71,7 @@ jobs:
           **Boundary Buffer:** ${{ inputs.buffer_km }} km overlap for cross-border routing.
           **Disaster Notice:** OSM データに基づく。公式の避難情報と併用すること。
 
-          Verify integrity with \`SHA256SUMS.txt\` before importing into PathPocket.
+          Verify integrity with \`SHA256SUMS.txt\` before importing into TrailPocket.
           Keep screen on, set browser battery mode to "Unrestricted", use Wi-Fi, and reserve 2–3x free storage.
           EOF
           gh release create "$TAG" dist-prefectures/* \
