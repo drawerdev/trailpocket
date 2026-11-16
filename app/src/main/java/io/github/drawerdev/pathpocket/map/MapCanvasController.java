@@ -129,14 +129,27 @@ public final class MapCanvasController {
         // Enable square frame buffer on >32MB devices so rotated maps cover diagonal corners without blank edges.
         Parameters.SQUARE_FRAME_BUFFER = memClass > 32;
         Parameters.ANTI_ALIASING = context == null || !AppPrefs.isEinkTheme(context);
-        if (memClass <= 32) {
+        if (memClass <= LOW_MEMORY_CLASS_MB) {
+            // Drawing one tile at a low zoom can hold 15 MB of map data on its way to the bitmap
+            // (VFD 200, 48 MB heap: 25,000 ways and 157,000 points for one tile at zoom 8). Two
+            // tiles at once ran out of memory (ISSUE-001), so these devices draw one at a time.
             Parameters.NUMBER_OF_THREADS = 1;
-        } else if (memClass <= 64) {
-            Parameters.NUMBER_OF_THREADS = 2;
         } else {
             int cores = Runtime.getRuntime().availableProcessors();
             Parameters.NUMBER_OF_THREADS = Math.min(3, Math.max(2, cores / 2));
         }
+    }
+
+    /** At or below this heap limit, tiles are drawn one at a time and nothing is prefetched. */
+    static final int LOW_MEMORY_CLASS_MB = 64;
+
+    /**
+     * Lowest zoom the map may be drawn at. On a small heap, tiles at zoom 7 and 8 hold too much
+     * map data to draw (VFD 200, 48 MB: 36 MB at zoom 7, 44 MB at zoom 8 with one thread; zoom 9
+     * 32 MB, zoom 10 15 MB), so those devices stop at zoom 9, about 80 km across a 320 px screen.
+     */
+    static byte minZoomFor(int memClassMb) {
+        return memClassMb <= LOW_MEMORY_CLASS_MB ? (byte) 9 : (byte) 3;
     }
 
     private static int getMemoryClassMb(Context context) {
@@ -191,7 +204,7 @@ public final class MapCanvasController {
         mapView.getMapScaleBar().setVisible(true);
         mapView.getMapScaleBar().setScaleBarPosition(MapScaleBar.ScaleBarPosition.BOTTOM_CENTER);
         mapView.setBuiltInZoomControls(false);
-        mapView.getModel().mapViewPosition.setZoomLevelMin((byte) 3);
+        mapView.getModel().mapViewPosition.setZoomLevelMin(minZoomFor(memClass));
         mapView.getModel().mapViewPosition.setZoomLevelMax((byte) 20);
         mapView.setCenter(new LatLong(lat, lon));
         mapView.setZoomLevel((byte) zoom);
@@ -451,7 +464,10 @@ public final class MapCanvasController {
                     }
                 }
 
-                if (allVisibleCached && this.hasJobQueue && this.jobQueue != null && memClass > 32) {
+                // Prefetching the parent zoom draws a tile four times the area: too much data
+                // for a small heap while the user is still zooming.
+                if (allVisibleCached && this.hasJobQueue && this.jobQueue != null
+                        && memClass > LOW_MEMORY_CLASS_MB) {
                     prefetchIdleNeighborsAndParent(
                             boundingBox, zoomLevel, topLeftPoint, tileSize, memClass);
                 }

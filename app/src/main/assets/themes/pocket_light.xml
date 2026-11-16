@@ -16,10 +16,10 @@
     </rule>
 
     <!-- Landuse and natural areas (muted pale sage & cool neutral tones) -->
-    <rule e="way" k="natural" v="wood|forest|scrub" zoom-min="8">
+    <rule e="way" k="natural" v="wood|forest|scrub" zoom-min="11">
         <area fill="#DCEAD8" />
     </rule>
-    <rule e="way" k="landuse" v="forest" zoom-min="8">
+    <rule e="way" k="landuse" v="forest" zoom-min="11">
         <area fill="#DCEAD8" />
     </rule>
     <rule e="way" k="leisure" v="park|garden|playground|nature_reserve" zoom-min="11">

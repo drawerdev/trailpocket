@@ -1,11 +1,11 @@
 # TrailPocket Known Issues & Crash Records
 
-## ISSUE-001: VFD 200 実機で原因不明のプロセス終了・クラッシュダイアログ（再現未確認）
+## ISSUE-001: VFD 200 実機でのプロセス終了・クラッシュダイアログ（2026-11-17 原因特定・対処済み）
 
 - **発生日時**: 2026-11-14 15:22:08 JST 頃
 - **発生端末**: VFD 200（Android 5.1 / API 22, 低メモリ端末）
 - **対象パッケージ**: `io.github.drawerdev.pathpocket.debug`（PID `29362`）
-- **再現性**: 現時点で未再現（USB / ADB 接続が直後に切断されたため完全なスタックトレースは未取得）
+- **再現性**: 2026-11-14 時点では未再現（USB / ADB 接続が直後に切断されたため完全なスタックトレースは未取得）。2026-11-17 に再現（下の「再現と原因」）
 
 ### 取得できたログ抜粋（`logcat`）
 
@@ -36,3 +36,23 @@
   - `trimMemory()` / `clearLayers()`
 - `app/src/main/java/io/github/drawerdev/pathpocket/PathPocketApp.java`
   - `onLowMemory()`（現時点で `onTrimMemory(int)` 未実装、またローカルクラッシュログ保存なし）
+
+### 再現と原因（2026-11-17）
+
+- **再現の手順**: `shikoku.map`（四国全体、72 MB）を表示し、四国全体が見える縮尺から音量キーで続けてズームする。z7 から z8 に上げたところで `OutOfMemoryError`（アプリの `crash_last.txt`: タイルを描くスレッド `pool-6-thread-1` と `Animator`）。ヒープの上限は 48 MB（`dalvik.vm.heapgrowthlimit`、`ro.config.low_ram=true`）。
+- **ヒープの中身**（z8 で 1 段ズームした直後、`am dumpheap`）: タイルの画像は 128 KB × 20 枚 = 2.5 MB だけ。大部分は、描いている途中の地図データ。1 枚のタイルのために、`Way` 25,634 本、`Point` 156,863 個、`ShapePaintContainer` 77,056 個、名前などの文字列が載り、合わせて 15 MB を超える。描くスレッドが 2 本だったので、2 枚が同時に描かれていた。
+- **ズームの段ごとのヒープの最大**（描くスレッド 1 本、z3 から 1 段ずつ）: z7 36 MB、**z8 47 MB**、z9 43 MB、z10 36 MB、z11 20 MB。z7〜z10 は地図ファイルから読むデータが多い（森の面など）。
+
+### 対処
+
+1. ヒープの上限が 64 MB 以下の端末では、タイルを描くスレッドを 1 本にし、親の段の先読みをやめる（`MapCanvasController.LOW_MEMORY_CLASS_MB`）。
+2. 森（`natural=wood|forest|scrub`、`landuse=forest`）を描くのを z8 から z11 からに変える（3 つのテーマとも）。z9 43 → 32 MB、z10 36 → 15 MB。
+3. ヒープの上限が 64 MB 以下の端末では、いちばん引いた縮尺を z9 までにする（`MapCanvasController.minZoomFor`）。z7・z8 は、テーマでは減らせない「読むデータ」だけで重いため。320 px の画面で z9 は横におよそ 80 km。
+
+対処のあと、速いズームの出し入れ（0.8 秒おきに 30 回）と地図の移動 20 回を 2 回続けても終了しない。z9 の市街（高知）での最大は 33 MB／48 MB。
+
+### 残り
+
+- 地図ファイルによっては、z9〜z10 でも重い所があるかもしれない（都市部の大きい地図は未確認）。
+- 描いている途中でメモリが足りなくなったときに、アプリが落ちずに済む仕組みは無い（mapsforge のスレッドの中で起きるため）。
+
