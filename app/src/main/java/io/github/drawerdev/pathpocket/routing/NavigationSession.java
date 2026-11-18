@@ -1004,7 +1004,8 @@ public final class NavigationSession {
         standaloneRecordedDistanceMeters = 0.0;
         standaloneStartElapsedMs = SystemClock.elapsedRealtime();
         standaloneRecording = true;
-        if (hasLastKnownLoc && lastKnownAcc <= 60f
+        if (hasLastKnownLoc && !FixSelector.MANUAL.equals(lastLocProvider)
+                && lastLocElapsedMs > 0L && lastKnownAcc <= 60f
                 && (standaloneStartElapsedMs - lastLocElapsedMs) <= 20000L) {
             standaloneRecordedTrack.add(new double[] {
                     lastKnownLat, lastKnownLon, Double.NaN, (double) System.currentTimeMillis()

@@ -165,4 +165,69 @@ public class RoadGraphRouterTest {
         assertNull("Unbuffered split at border must fail to bridge neighboring files",
                 RoadGraphRouter.route(unbufferedSplitMaps, 35.6600, 139.6800, 35.5900, 139.6800, "foot", true));
     }
+
+    @Test
+    public void graphCollapsesShapePointsIntoIntersectionEdgesAndRestoresGeometry() {
+        // Two winding road ways (20 shape vertices each, spanning ~1.4 km so middle vertices are
+        // outside the 350 m snap box of the start/end) meeting at a single central intersection.
+        int[] curvedWestE7 = new int[20 * 2];
+        int[] curvedEastE7 = new int[20 * 2];
+        for (int i = 0; i < 20; i++) {
+            double lat = 35.0000 + i * 0.0004;
+            double lonWest = 135.0000 + (i > 0 && i < 19 ? 0.0002 * Math.sin(i * 0.5) : 0.0);
+            curvedWestE7[i * 2] = (int) Math.round(lat * 1e7);
+            curvedWestE7[i * 2 + 1] = (int) Math.round(lonWest * 1e7);
+        }
+        for (int i = 0; i < 20; i++) {
+            double lat = 35.0076;
+            double lon = 135.0000 + i * 0.0005;
+            double latJitter = lat + (i > 0 && i < 19 ? 0.0002 * Math.sin(i * 0.5) : 0.0);
+            curvedEastE7[i * 2] = (int) Math.round(latJitter * 1e7);
+            curvedEastE7[i * 2 + 1] = (int) Math.round(lon * 1e7);
+        }
+
+        List<RoadGraphRouter.RoadWay> ways = Arrays.asList(
+                new RoadGraphRouter.RoadWay(curvedWestE7, "residential", "Curved West Rd", null, null, null, null),
+                new RoadGraphRouter.RoadWay(curvedEastE7, "residential", "Curved East St", null, null, null, null)
+        );
+
+        RoadGraphRouter.GraphStats stats = RoadGraphRouter.inspectGraph(
+                ways, 35.0000, 135.0000, 35.0076, 135.0095, "foot", false);
+        // Only the 3 endpoints/intersection + vertices within 350 m of start/end are nodes,
+        // leaving middle shape vertices collapsed (38 unique vertices total).
+        assertTrue("Expected intermediate shape vertices to be collapsed, got nodeCount=" + stats.nodeCount,
+                stats.nodeCount < 22);
+
+        GpxCodec.GpxRoute route = RoadGraphRouter.route(
+                ways, 35.0000, 135.0000, 35.0076, 135.0095, "foot", false);
+        assertNotNull(route);
+        assertEquals("Restored route must retain all shape vertices", 39, route.getTrackPoints().size());
+    }
+
+    @Test
+    public void route_fallsBackAcrossIsolatedPrivateIslandToMainNetwork() {
+        List<RoadGraphRouter.RoadWay> ways = Arrays.asList(
+                new RoadGraphRouter.RoadWay(
+                        new double[] { 35.0000, 135.0000, 35.0050, 135.0000 },
+                        "residential", "Approach Rd", null, null, null, null),
+                new RoadGraphRouter.RoadWay(
+                        new double[] { 35.0050, 135.0000, 35.0050, 135.0005 },
+                        "residential", "Main Park St", null, null, null, null),
+                // Impassable private connector isolating the inner path below.
+                new RoadGraphRouter.RoadWay(
+                        new double[] { 35.0050, 135.0005, 35.00551, 135.00050 },
+                        "footway", "Staff Gate", null, "private", null, null),
+                // Isolated 2-node path ~4.4 m from destination (35.00555, 135.00050).
+                new RoadGraphRouter.RoadWay(
+                        new double[] { 35.00551, 135.00050, 35.00551, 135.00070 },
+                        "footway", "Inner Loop", null, null, null, null)
+        );
+
+        // Main Park St end (35.0050, 135.0005) is ~61 m away, within MAX_SNAP_DISTANCE_METERS.
+        GpxCodec.GpxRoute route = RoadGraphRouter.route(
+                ways, 35.0000, 135.0000, 35.00555, 135.00050, "foot", false);
+        assertNotNull("Expected fallback from isolated island to reachable main network", route);
+        assertTrue("Expected route distance along Main Park St, got " + route.getTotalDistanceMeters(),
+                route.getTotalDistanceMeters() > 580.0 && route.getTotalDistanceMeters() < 750.0);
+    }
 }

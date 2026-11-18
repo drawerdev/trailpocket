@@ -141,26 +141,39 @@ io.github.drawerdev.pathpocket
 │   ├── GpxCodec.java                   // GPX 1.1 読込・書出・BRouter ターン指示解析
 │   ├── SearchScorer.java               // 名前一致度＋距離スコアランキング
 │   ├── BookmarkItem.java               // ブックマークモデル
-│   └── JsonCodec.java                  // 外部依存ゼロ軽量 JSON エンコーダ/デコーダ
+│   ├── JsonCodec.java                  // 外部依存ゼロ軽量 JSON エンコーダ/デコーダ
+│   ├── OsmPoiFormatter.java            // OSM タグ整形・ユーティリティバッジ抽出
+│   ├── PlusCodeCodec.java              // Open Location Code 解析・生成
+│   ├── SpotlightProfile.java           // 5大目印スポットライト用タグ定義
+│   ├── FixSelector.java                // プロバイダ横断の位置採用規則・手動位置判定
+│   ├── LocationFreshness.java          // 位置の経過時間（2分超で古い扱い）・ソース状態
+│   ├── LocationStatus.java             // 位置状態バナー判定（設定無効・探索中・粗い・手動）
+│   ├── LocationFilter.java             // 監視対象プロバイダ・要求間隔・静止描画間引き
+│   ├── Origin.java                     // 検索・距離・経路の起点決定規則
+│   ├── TrackRecordPolicy.java          // GPX 軌跡記録の精度・移動距離フィルタ
+│   └── RoadGraphRouter.java            // Pure Java A* 道路網ルーター（交差点ノード＋プリミティブ配列）
 │
 ├── map/                                // ★ Mapsforge 描画・軽量テーマ・オーバーレイ層
 │   ├── MapCanvasController.java
-│   ├── ThemeAssets.java
-│   ├── RouteOverlay.java
-│   └── TrackOverlay.java
+│   └── ThemeAssets.java
 │
 ├── search/                             // ★ オフライン POI 検索・ブックマーク保存層
 │   ├── PoiDbReader.java
 │   ├── BookmarkStore.java
+│   ├── MapFileSearcher.java
 │   └── SearchCoordinator.java
 │
-├── routing/                            // ★ BRouter IPC・ナビ状態機械・音声・通知サービス
+├── routing/                            // ★ BRouter IPC・内蔵ルーター・ナビ状態機械・音声・通知サービス
 │   ├── BRouterClient.java
+│   ├── MapFileRouter.java
 │   ├── NavigationEngine.java
+│   ├── NavigationSession.java
 │   ├── VoiceSpeaker.java
 │   └── NavigationForegroundService.java
 │
-├── data/                               // ★ SAF 取り込み・ストレージ解決
+├── data/                               // ★ SAF 取り込み・ストレージ解決・設定・クラッシュ記録
+│   ├── AppPrefs.java
+│   ├── CrashLogger.java
 │   ├── StorageLocator.java
 │   └── FileImporter.java
 │
@@ -169,10 +182,15 @@ io.github.drawerdev.pathpocket
 │   ├── Api19Saf.java
 │   ├── Api19LocationRequest.java       // 高精度の位置要求（API 19–30、隠しメソッド）
 │   ├── Api19GpsStatus.java             // 衛星の数（API 19–23）
+│   ├── Api20Insets.java
+│   ├── Api21Tts.java
 │   ├── Api23Permission.java
 │   ├── Api24GnssStatus.java            // 衛星の数（API 24+）
 │   ├── Api26Notification.java
+│   ├── Api28Cutout.java
+│   ├── Api30Insets.java
 │   ├── Api31LocationRequest.java       // 高精度の位置要求（API 31+）
+│   ├── Api33Back.java                  // 戻る操作（API 33+ OnBackInvokedCallback）
 │   ├── Api33Notification.java
 │   ├── Api34ForegroundLocation.java
 │   ├── SatelliteStatus.java            // 衛星の数の API 世代の振り分け
@@ -316,5 +334,45 @@ io.github.drawerdev.pathpocket
    - Geofabrik の `.osm.pbf` と都道府県 `.poly` から Osmosis + `mapsforge-map-writer` で 47 都道府県別 `.map`（東京都 約45MB、大阪府 約35MB、地方県 約5〜15MB）を GitHub Actions で自動生成し、GitHub Releases（サーバー代 0 円）の直リンクとしてアプリ内ダイアログから 1 タップ選択できるようにする。
 3. **【保留枠②（案3-1採用・現在は実装しない）】APK `assets/` への「日本全国・広域ベースマップ（数MB）」初期内蔵**
    - 全国の海岸線・都道府県境・主要市区町村名・主要国道・主要鉄道のみを収録した軽量な日本全国広域ベースマップをアプリに初期内蔵し、外部 `.map` ダウンロード前の初回起動直後から日本中どこでも白紙にならないようにする（後から地域別 `.map` を追加すると `MultiMapDataStore` でシームレスに重畳される）。
+
+---
+
+## 10. 位置情報の省電力設計（草案・承認待ち）
+
+> この節は実装前の設計草案です。Owner の承認後に実装します。
+
+### 10.1 現状と課題
+- 現在の `NavigationSession` は、`uiActive || engine.isActive() || standaloneRecording` が真で位置権限がある間、一様に `LocationFilter.GPS_INTERVAL_MS`（`1000ms`）・`LocationFilter.NETWORK_INTERVAL_MS`（`5000ms`）・`LocationFilter.MIN_DISTANCE_M`（`0f`）で測位し続け、同時に `SatelliteStatus`（衛星状態リスナー）も登録している。
+- 長時間の散歩・サイクリングや地図を眺めるだけの待機中に不要な測位とコールバックが走り続け、電池消費が増える余地がある。
+- 一方で、`LocationFilter` に記載のとおり一部の GPS チップでは測位間隔を空けすぎると再捕捉に時間がかかり精度劣化や再探索の電力増を招く場合があるため、実機（VFD 200 を含む）での比較確認を前提とする。
+
+### 10.2 モード別の更新間隔案
+| モード | GPS 更新間隔（案） | Network 更新間隔（案） | 狙い |
+|---|---|---|---|
+| ナビ中（`engine.isActive()`） | `1000ms`（現状維持） | `15000ms`（有効な GPS 直近時）/ `5000ms`（GPS 喪失時） | 右左折案内（Stage 1/2）とオフルート判定の遅延を防ぐ |
+| 単独 GPX 記録中（`standaloneRecording`） | `3000ms`（または通常 `1000ms` 維持＋静止時のみ間引き） | `15000ms` / GPS 喪失時 `5000ms` | 軌跡記録の最小移動間隔（`TrackRecordPolicy.MIN_STEP_M = 5.0` m）に対し 1 秒毎は過剰になりやすいため頻度を落とす |
+| 地図閲覧のみ（`uiActive` のみ） | 初回捕捉まで `1000ms` → 捕捉後 `3000ms` | `10000ms` | 現在地の初期取得は速く保ち、表示維持の更新頻度を落とす |
+| 待機・非表示（いずれも偽） | 停止（現状維持） | 停止（現状維持） | バックグラウンド不要測位の抑止 |
+
+※ 「現在地」ボタン押下時・ルート開始時・測位復帰時は一時的に `1000ms` へ戻し、初回応答を落とさない。
+
+### 10.3 静止時の扱い（P-13 古い位置判定との両立）
+- **`LocationFilter.MIN_DISTANCE_M = 0f` は変えない**: OS 側の距離フィルタ（`minDistance > 0`）を使うと、動いていない間に位置コールバック自体が止まり、P-13 の `LocationFreshness.STALE_AFTER_MS`（2 分）を超えて「N 分前（古い位置）」と誤表示される。
+- **アプリ側で静止を判定して間隔を延長する案**:
+  - 判定条件（案）: 直近の有効 fix から移動距離 `< 3m` かつ速度 `< 0.5m/s`（未提供時は位置差分から計算）が **30 秒以上** 続いたら静止状態とみなす。
+  - 静止時の間隔（案）: 閲覧のみ・単独記録中は GPS を `10000ms`（10 秒）〜`15000ms`（15 秒）へ落とす。`STALE_AFTER_MS`（120 秒）より十分短く保ち、有効な fix が途切れて古い位置扱いにならないようにする。
+  - ナビ中は信号待ち等からの発進直後に案内が遅れる懸念があるため、原則として短縮対象から外す（または最大 `3000ms` に留める）。
+  - 解除条件（案）: 静止基準点から `>= 5m` 移動、速度 `>= 0.8m/s`、「現在地」タップ、ナビ開始・再探索のいずれかで即座に通常間隔へ戻す。
+
+### 10.4 前面サービス・画面消灯時（`uiActive == false`）との関係
+- 画面消灯中や他アプリ表示中に `NavigationForegroundService` が動作している間（`!uiActive && (engine.isActive() || standaloneRecording)`）は、UI 描画不要な処理を止める。
+  1. **`SatelliteStatus` リスナーの一時解除**: 画面が見えない間は衛星数 UI が不要なため、`detachUi` で `uiActive == false` になった間は `SatelliteStatus.unregister` し、`attachUi` 復帰時に再登録する。
+  2. **`NETWORK_PROVIDER` の間引き**: 前面サービス中に有効な GPS 測位が継続している間は Network 側を `30000ms` 程度へ緩めるか停止し、GPS 途絶（`LocationStatus` 異常）を検知したときだけ `5000ms` で補完する。
+  3. **通知更新と UI 配信の抑制**: 前面サービス通知（`NavigationForegroundService`）は案内テキストや記録状態が変わった場合のみ更新し、`uiActive == false` 中の地図再描画通知は送らない。
+
+### 10.5 承認を求める確認事項
+1. 単独 GPX 記録中の通常 GPS 間隔は、`3000ms` へ広げる案と `1000ms` 維持＋静止時のみ間引く案（チップの再捕捉特性を安全に避ける案）のどちらを採るか。
+2. ナビ中（`engine.isActive()`）は電池よりも即応性を優先して静止スロットル対象外とするか、`3000ms` まで緩めることを許すか。
+3. 静止判定の閾値（30 秒・`< 3m`）と最大休止間隔（閲覧時 15 秒 / 記録時 10 秒）に過不足はないか。
 
 

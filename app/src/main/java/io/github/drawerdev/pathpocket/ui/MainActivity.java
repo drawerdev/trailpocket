@@ -57,6 +57,7 @@ import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api19Saf;
 import io.github.drawerdev.pathpocket.compat.Api20Insets;
 import io.github.drawerdev.pathpocket.compat.Api23Permission;
+import io.github.drawerdev.pathpocket.compat.Api33Back;
 import io.github.drawerdev.pathpocket.compat.Api33Notification;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.compat.LocationAssist;
@@ -228,6 +229,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private boolean japanese;
     private AlertDialog activeDialog;
     private PopupMenu activePopupMenu;
+    private Object backCallbackToken;
 
     private static final class CategoryChipBinding {
         final TextView view;
@@ -960,6 +962,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         updateKeepScreenOn();
         boolean visible = navSession.hasSelection();
         bottomSheetScroll.setVisibility(visible ? View.VISIBLE : View.GONE);
+        updateBackCallbackRegistration();
         if (!visible) {
             updateControlsInsetsMargin();
             return;
@@ -1068,6 +1071,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             chip.view.setBackgroundResource(selected ? selectedBg : normalBg);
             chip.view.setTextColor(selected ? 0xFFFFFFFF : normalText);
         }
+        updateBackCallbackRegistration();
     }
 
     private void runSpotlightQuery(final String category) {
@@ -1438,6 +1442,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
     private void updateTouchLockUi() {
         touchLockOverlay.setVisibility(touchLocked ? View.VISIBLE : View.GONE);
+        updateBackCallbackRegistration();
     }
 
     private void updateCrosshairAndAnchorUi() {
@@ -3008,25 +3013,62 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         return super.onKeyDown(keyCode, event);
     }
 
-    @Override
-    public void onBackPressed() {
+    private boolean shouldInterceptBack() {
+        return touchLocked
+                || (navSession != null && navSession.isNavActive())
+                || (bottomSheetScroll != null && bottomSheetScroll.getVisibility() == View.VISIBLE)
+                || activeSpotlightCategory != null;
+    }
+
+    private void updateBackCallbackRegistration() {
+        if (!ApiCompat.isAtLeast(33)) {
+            return;
+        }
+        if (shouldInterceptBack()) {
+            if (backCallbackToken == null) {
+                backCallbackToken = Api33Back.register(this, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing() && !isDestroyed() && !handleBackNavigation()) {
+                            updateBackCallbackRegistration();
+                            finish();
+                        }
+                    }
+                });
+            }
+        } else if (backCallbackToken != null) {
+            Api33Back.unregister(this, backCallbackToken);
+            backCallbackToken = null;
+        }
+    }
+
+    private boolean handleBackNavigation() {
         if (touchLocked) {
             Toast.makeText(this, R.string.touch_unlock_button, Toast.LENGTH_SHORT).show();
-            return;
+            return true;
         }
         if (navSession.isNavActive()) {
             confirmStopNavigation();
-            return;
+            return true;
         }
         if (bottomSheetScroll.getVisibility() == View.VISIBLE) {
             clearAllTargetAndNav();
-            return;
+            return true;
         }
         if (activeSpotlightCategory != null) {
             clearSpotlight();
-            return;
+            return true;
         }
-        super.onBackPressed();
+        return false;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() {
+        if (!handleBackNavigation()) {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -3106,6 +3148,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
     @Override
     protected void onDestroy() {
+        if (ApiCompat.isAtLeast(33) && backCallbackToken != null) {
+            Api33Back.unregister(this, backCallbackToken);
+            backCallbackToken = null;
+        }
         if (spotlightCancelSignal != null) {
             spotlightCancelSignal.cancel();
             spotlightCancelSignal = null;

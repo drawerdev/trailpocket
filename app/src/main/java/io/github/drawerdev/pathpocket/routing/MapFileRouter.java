@@ -32,14 +32,16 @@ public final class MapFileRouter {
     private static final byte ROUTING_ZOOM = 14;
     private static final int DEFAULT_TILE_SIZE = 256;
     private static final double MIN_ROUTE_AIR_METERS = 15.0;
-    private static final double MAX_ROUTE_AIR_METERS = 15000.0;
-    private static final int MAX_TILES = 36;
+    private static final double MAX_ROUTE_AIR_METERS = 25000.0;
+    private static final int MAX_TILES = 64;
 
     /**
-     * Extra heap the road graph and the search need for each road point already read, on top of
-     * the points themselves. Measured on a VFD 200 in Tokyo: about 180 bytes in all per point.
+     * Extra heap the compressed intersection graph (primitive forward-star arrays and temporary
+     * vertex index map during build) needs for each road point read, on top of the points
+     * themselves (~35 bytes/point for the arrays alone, ~45 bytes/point peak during construction
+     * as measured on a PC over Tokyo).
      */
-    private static final long GRAPH_BYTES_PER_POINT = 200L;
+    private static final long GRAPH_BYTES_PER_POINT = 50L;
     /** Room kept for reading one more tile of map data (dense city tiles are a few MB). */
     private static final long TILE_READ_RESERVE_BYTES = 8L * 1024L * 1024L;
     /** Share of the maximum heap the routing may plan to fill, leaving room for drawing the map. */
@@ -122,6 +124,7 @@ public final class MapFileRouter {
         long heapBudget = (long) (rt.maxMemory() * HEAP_BUDGET_FRACTION);
         boolean memoryLimited = false;
         long roadPoints = 0L;
+        boolean bike = "bicycle".equals(vehicleMode);
 
         List<RoadGraphRouter.RoadWay> roadWays = new ArrayList<RoadGraphRouter.RoadWay>(512);
         for (int f = 0; f < mapFiles.size() && !memoryLimited; f++) {
@@ -137,9 +140,9 @@ public final class MapFileRouter {
                         memoryLimited = true;
                         break;
                     }
-                    MapReadResult res = mapFile.readMapData(tile);
+                    MapReadResult res = readTileDataWithSteps(mapFile, tile);
                     if (res != null && res.ways != null) {
-                        roadPoints += extractRoadWays(res.ways, roadWays);
+                        roadPoints += extractRoadWays(res.ways, roadWays, bike, fast);
                     }
                     res = null;
                 }
@@ -167,6 +170,19 @@ public final class MapFileRouter {
             // Last resort: the graph is unreachable once route() has thrown, so the heap recovers.
             return new Result(null, true);
         }
+    }
+
+    /**
+     * Reads base-zoom road data using a z16 tile range inside {@code z14Tile}.
+     * Mapsforge stores {@code highway=steps} with {@code zoom-appear=16}, so querying at z14
+     * omits staircases even though both live in the same zoom-interval base block.
+     */
+    private static MapReadResult readTileDataWithSteps(MapFile mapFile, Tile z14Tile) {
+        int ulX = z14Tile.tileX << 2;
+        int ulY = z14Tile.tileY << 2;
+        Tile ul = new Tile(ulX, ulY, (byte) 16, z14Tile.tileSize);
+        Tile lr = new Tile(ulX + 3, ulY + 3, (byte) 16, z14Tile.tileSize);
+        return mapFile.readMapData(ul, lr);
     }
 
     /**
@@ -236,7 +252,11 @@ public final class MapFileRouter {
     }
 
     /** @return the number of road points added */
-    private static int extractRoadWays(List<Way> ways, List<RoadGraphRouter.RoadWay> out) {
+    private static int extractRoadWays(
+            List<Way> ways,
+            List<RoadGraphRouter.RoadWay> out,
+            boolean bike,
+            boolean fast) {
         int added = 0;
         for (int i = 0; i < ways.size(); i++) {
             Way way = ways.get(i);
@@ -270,7 +290,8 @@ public final class MapFileRouter {
                     bicycle = tag.value;
                 }
             }
-            if (highway == null || highway.isEmpty()) {
+            if (highway == null || highway.isEmpty()
+                    || !RoadGraphRouter.isPassable(highway, oneway, access, foot, bicycle, bike, fast)) {
                 continue;
             }
 
@@ -279,13 +300,13 @@ public final class MapFileRouter {
                 if (ring == null || ring.length < 2) {
                     continue;
                 }
-                double[] pairs = new double[ring.length * 2];
+                int[] pairsE7 = new int[ring.length * 2];
                 for (int k = 0; k < ring.length; k++) {
                     LatLong pt = ring[k];
-                    pairs[k * 2] = pt.latitude;
-                    pairs[k * 2 + 1] = pt.longitude;
+                    pairsE7[k * 2] = (int) Math.round(pt.latitude * 1e7);
+                    pairsE7[k * 2 + 1] = (int) Math.round(pt.longitude * 1e7);
                 }
-                out.add(new RoadGraphRouter.RoadWay(pairs, highway, name, oneway, access, foot, bicycle));
+                out.add(new RoadGraphRouter.RoadWay(pairsE7, highway, name, oneway, access, foot, bicycle));
                 added += ring.length;
             }
         }

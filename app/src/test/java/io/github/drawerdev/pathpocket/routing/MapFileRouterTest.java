@@ -17,17 +17,19 @@ public class MapFileRouterTest {
 
     @Test
     public void roadPointsReserveRoomForTheGraph() {
-        // A 48 MB heap (budget about 40 MB) with 20 MB in use: Tokyo at 4 km reads about
-        // 150,000 road points, which no longer fits; 30,000 still does.
+        // A 48 MB heap (budget about 40.8 MB) with 20 MB in use and 8 MB tile reserve leaves
+        // ~12.8 MB for the graph: at 50 bytes/point, 150,000 points (~7.5 MB) fit, while
+        // 300,000 points (~15 MB) exceed the budget.
         long budget = (long) (48 * MB * 0.85);
-        assertTrue(MapFileRouter.fitsHeap(20 * MB, 30000L, budget));
-        assertFalse(MapFileRouter.fitsHeap(20 * MB, 150000L, budget));
+        assertTrue(MapFileRouter.fitsHeap(20 * MB, 150000L, budget));
+        assertFalse(MapFileRouter.fitsHeap(20 * MB, 300000L, budget));
     }
 
     @Test
-    public void largeHeapTakesTokyoAtTenKilometres() {
-        // largeHeap 128 MB with 30 MB in use: 250,000 road points fit.
+    public void largeHeapTakesFarRoutesAcrossTokyo() {
+        // largeHeap 128 MB (budget ~108.8 MB) with 30 MB in use: 500,000 road points (~25 MB
+        // graph, covering ~14 km across central Tokyo) fit with room to spare.
         long budget = (long) (128 * MB * 0.85);
-        assertTrue(MapFileRouter.fitsHeap(30 * MB, 250000L, budget));
+        assertTrue(MapFileRouter.fitsHeap(30 * MB, 500000L, budget));
     }
 }

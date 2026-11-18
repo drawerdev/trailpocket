@@ -78,9 +78,6 @@ android {
         abortOnError = true
         // PropertyEscape only fires on local.properties, which each PC writes and git never sees.
         warning += ['PropertyEscape']
-        // Back gestures on API 36 skip onBackPressed(). Kept as a warning until a compat/Api33Back
-        // path with OnBackInvokedCallback is added.
-        warning += ['GestureBackNavigation']
     }
 
     testOptions {

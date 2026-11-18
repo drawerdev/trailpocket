@@ -382,7 +382,7 @@ public final class GpxCodec {
             throw new IllegalArgumentException("Writer is null");
         }
         out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        out.write("<gpx version=\"1.1\" creator=\"PathPocket\" ");
+        out.write("<gpx version=\"1.1\" creator=\"TrailPocket\" ");
         out.write("xmlns=\"http://www.topografix.com/GPX/1/1\">\n");
         if (bookmarks != null) {
             for (int i = 0; i < bookmarks.size(); i++) {
@@ -670,7 +670,7 @@ public final class GpxCodec {
             throw new IllegalArgumentException("Writer is null");
         }
         out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        out.write("<gpx version=\"1.1\" creator=\"PathPocket\" ");
+        out.write("<gpx version=\"1.1\" creator=\"TrailPocket\" ");
         out.write("xmlns=\"http://www.topografix.com/GPX/1/1\">\n");
 
         boolean hasName = trackName != null && !trackName.isEmpty();

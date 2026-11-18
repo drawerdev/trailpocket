@@ -63,3 +63,26 @@
 - `largeHeap` で使えるヒープが増えた分、裏に回ったときにシステムに止められやすくなる可能性がある（ナビと記録は前面サービスで続く）。
 - 描いている途中でメモリが足りなくなったときに、アプリが落ちずに済む仕組みは無い（mapsforge のスレッドの中で起きるため）。
 
+---
+
+## 内蔵ルーターの軽量化・高知公園の経路失敗（PC 検証済み・VFD 200 未測定）
+
+### 内蔵ルーターの遠距離・省メモリ化
+- **原因・課題**: 旧実装では途中の形状点もノード・オブジェクトとして保持し、`MAX_ROUTE_AIR_METERS = 15km` / `MAX_TILES = 36`・`200 B/点` 見積もりだったため、東京駅〜蒲田（約 14km）級でタイル数上限に達していた。
+- **対処**:
+  - `RoadGraphRouter` で交差点・端点・長鎖分割点・出発/到着 `350m` 内のみをノード化し、途中の形状点は辺に畳み込んで E7 整数座標＋ forward-star プリミティブ配列（`int[]` / `float[]`）へ置換。
+  - `MapFileRouter` の予算見積もりを `GRAPH_BYTES_PER_POINT = 50L` に更新し、`MAX_ROUTE_AIR_METERS = 25000.0`（25km）・`MAX_TILES = 64` へ引き上げ。
+- **検証状況**:
+  - PC 環境（`-Xmx128m`、`kanto.map`）で東京駅〜JR蒲田（直線 約14km / 50 タイル）等の探索成功を確認済み。
+  - VFD 200 実機での所要時間・ヒープ実測は **未測定**。
+
+### 高知の公園付近で経路が出ない問題（解消）
+- **原因（2 点）**:
+  1. Mapsforge `.map` では `highway=steps`（階段）の `zoom-appear` が `16` に設定されており、Zoom 14 の `readMapData(tile)` では階段ウェイが読み込まれず公園・城郭内の通路網が分断されていた。
+  2. `access=private` で囲まれた最寄りの孤立小成分（数 m 先）に単一ノードでスナップし、数十 m 先の本線道路網（`350m` 以内）へフォールバックできなかった。
+- **対処**:
+  - `MapFileRouter.readTileDataWithSteps` で選択 Zoom 14 タイル内の Zoom 16 `4×4` 範囲（`readMapData(ul, lr)`）を読み込み、階段を含めて道路グラフ化するよう修正。
+  - `RoadGraphRouter` で `MAX_SNAP_DISTANCE_METERS`（`350m`）内の複数ノードを距離ペナルティ（`SNAP_COST_FACTOR = 6.0`）付き候補として A* で探索するよう変更。
+- **検証状況**:
+  - 単体テスト `RoadGraphRouterTest.route_fallsBackAcrossIsolatedPrivateIslandToMainNetwork` を追加し、PC 上の `shikoku.map`（高知南奉公人町公園→高知城公園・高知城天守→はりまや橋・高知城公園→高知駅）および `kanto.map`（東京駅→JR蒲田）の 4 経路すべて成功を確認済み。VFD 200 実機での再現解消確認は **未測定**。
+

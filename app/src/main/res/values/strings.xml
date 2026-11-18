@@ -150,7 +150,7 @@
     <string name="data_importing_progress_fmt">Importing %1$s… (%2$d / %3$d MB • %4$d%%)</string>
     <string name="data_importing_progress_indet_fmt">Importing %1$s… (%2$d MB)</string>
     <string name="data_step_brouter_builtin">[OK] 3. Routing: Built-in .map router ready (BRouter + %1$s optional for long range)</string>
-    <string name="data_brouter_status_builtin">Routing: Built-in .map router active (install BRouter app for >15 km &amp; elevation)</string>
+    <string name="data_brouter_status_builtin">Routing: Built-in .map router active (install BRouter app for >25 km &amp; elevation)</string>
     <string name="onboard_title">Offline Map Setup (2 Steps)</string>
     <string name="onboard_desc">TrailPocket works 100%% offline with zero internet access. Follow these 2 steps to enable maps, search, and turn-by-turn routing:</string>
     <string name="onboard_step1_title">Step 1: Download a Map in Browser</string>

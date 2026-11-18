@@ -225,7 +225,7 @@ public class DataManagerActivity extends Activity {
                     Toast.makeText(DataManagerActivity.this, R.string.data_bookmarks_empty, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                Api19Saf.createGpxDocument(DataManagerActivity.this, REQ_EXPORT_BOOKMARKS, "pathpocket_bookmarks.gpx");
+                Api19Saf.createGpxDocument(DataManagerActivity.this, REQ_EXPORT_BOOKMARKS, "trailpocket_bookmarks.gpx");
             }
         });
 

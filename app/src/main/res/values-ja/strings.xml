@@ -147,7 +147,7 @@
     <string name="data_importing_progress_fmt">%1$s を取り込み中… (%2$d / %3$d MB • %4$d%%)</string>
     <string name="data_importing_progress_indet_fmt">%1$s を取り込み中… (%2$d MB)</string>
     <string name="data_step_brouter_builtin">[完了] 3. 経路探索: 内蔵ルーター有効（長距離・高低差は BRouter + %1$s）</string>
-    <string name="data_brouter_status_builtin">経路探索: 内蔵 .map ルーター有効（15km超の長距離や高低差グラフには BRouter を導入）</string>
+    <string name="data_brouter_status_builtin">経路探索: 内蔵 .map ルーター有効（25km超の長距離や高低差グラフには BRouter を導入）</string>
     <string name="onboard_title">オフライン地図の初期セットアップ</string>
     <string name="onboard_desc">TrailPocketは外部通信を一切行わない完全オフライン地図です。以下の2ステップで地図・検索・道沿いナビがすべて使えるようになります。</string>
     <string name="onboard_step1_title">手順1：ブラウザで地図をダウンロード</string>

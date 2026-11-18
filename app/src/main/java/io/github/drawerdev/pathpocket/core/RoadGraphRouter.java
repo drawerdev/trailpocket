@@ -4,26 +4,32 @@ package io.github.drawerdev.pathpocket.core;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Pure Java offline A* road-graph router operating on polyline ways extracted from vector maps.
  * Supports pedestrian ({@code foot}) and cycling ({@code bicycle}) profiles with one-way,
  * access, and highway weighting rules, producing a {@link GpxCodec.GpxRoute} with {@link TurnCue}s.
+ *
+ * <p>Only road intersections, endpoints, and snap candidates near the start or goal become graph
+ * nodes; intermediate shape points are collapsed into direct node-to-node edges stored in primitive
+ * arrays and restored when building the route geometry.
  */
 public final class RoadGraphRouter {
 
     private static final double MAX_SNAP_DISTANCE_METERS = 350.0;
+    private static final double SNAP_COST_FACTOR = 6.0;
     private static final double HEURISTIC_MIN_FACTOR = 0.80;
+    private static final int MAX_VERTICES_PER_EDGE = 30000;
 
     /**
-     * Immutable road polyline with OSM routing tags.
+     * Immutable road polyline with OSM routing tags. Coordinates can be supplied either as
+     * {@code double[]} pairs or compact {@code int[]} E7 pairs (microdegrees * 10).
      */
     public static final class RoadWay {
         public final double[] latLonPairs;
+        public final int[] latLonE7;
         public final String highway;
         public final String name;
         public final String oneway;
@@ -40,6 +46,7 @@ public final class RoadGraphRouter {
                 String foot,
                 String bicycle) {
             this.latLonPairs = latLonPairs;
+            this.latLonE7 = null;
             this.highway = highway;
             this.name = name != null ? name : "";
             this.oneway = oneway;
@@ -47,34 +54,255 @@ public final class RoadGraphRouter {
             this.foot = foot;
             this.bicycle = bicycle;
         }
+
+        public RoadWay(
+                int[] latLonE7,
+                String highway,
+                String name,
+                String oneway,
+                String access,
+                String foot,
+                String bicycle) {
+            this.latLonPairs = null;
+            this.latLonE7 = latLonE7;
+            this.highway = highway;
+            this.name = name != null ? name : "";
+            this.oneway = oneway;
+            this.access = access;
+            this.foot = foot;
+            this.bicycle = bicycle;
+        }
+
+        public int pointCount() {
+            if (latLonE7 != null) {
+                return latLonE7.length / 2;
+            }
+            return latLonPairs != null ? (latLonPairs.length / 2) : 0;
+        }
+
+        public double lat(int index) {
+            if (latLonE7 != null) {
+                return latLonE7[index * 2] * 1e-7;
+            }
+            return latLonPairs[index * 2];
+        }
+
+        public double lon(int index) {
+            if (latLonE7 != null) {
+                return latLonE7[index * 2 + 1] * 1e-7;
+            }
+            return latLonPairs[index * 2 + 1];
+        }
+
+        int latE7(int index) {
+            if (latLonE7 != null) {
+                return latLonE7[index * 2];
+            }
+            return (int) Math.round(latLonPairs[index * 2] * 1e7);
+        }
+
+        int lonE7(int index) {
+            if (latLonE7 != null) {
+                return latLonE7[index * 2 + 1];
+            }
+            return (int) Math.round(latLonPairs[index * 2 + 1] * 1e7);
+        }
     }
 
-    private static final class Edge {
-        final int to;
-        final double cost;
-        final String streetName;
+    /** Graph size exposed to unit tests to verify shape vertices stay collapsed. */
+    static final class GraphStats {
+        final int nodeCount;
+        final int edgeCount;
 
-        Edge(int to, double cost, String streetName) {
-            this.to = to;
-            this.cost = cost;
-            this.streetName = streetName;
+        GraphStats(int nodeCount, int edgeCount) {
+            this.nodeCount = nodeCount;
+            this.edgeCount = edgeCount;
+        }
+    }
+
+    /** Primitive open-addressing map from quantized coordinate keys to vertex state/node index. */
+    private static final class LongIntMap {
+        private static final long EMPTY = Long.MIN_VALUE;
+        private long[] keys;
+        private int[] vals;
+        private int mask;
+        private int size;
+        private int threshold;
+
+        LongIntMap(int expectedEntries) {
+            int cap = 256;
+            long target = Math.max(256L, (long) (expectedEntries / 0.65) + 1L);
+            while (cap < target && cap < (1 << 24)) {
+                cap <<= 1;
+            }
+            keys = new long[cap];
+            Arrays.fill(keys, EMPTY);
+            vals = new int[cap];
+            mask = cap - 1;
+            threshold = (int) (cap * 0.70);
+        }
+
+        int get(long key) {
+            int idx = mix(key) & mask;
+            while (true) {
+                long k = keys[idx];
+                if (k == key) {
+                    return vals[idx];
+                }
+                if (k == EMPTY) {
+                    return 0;
+                }
+                idx = (idx + 1) & mask;
+            }
+        }
+
+        void put(long key, int val) {
+            if (size >= threshold) {
+                rehash();
+            }
+            int idx = mix(key) & mask;
+            while (true) {
+                long k = keys[idx];
+                if (k == EMPTY) {
+                    keys[idx] = key;
+                    vals[idx] = val;
+                    size++;
+                    return;
+                }
+                if (k == key) {
+                    vals[idx] = val;
+                    return;
+                }
+                idx = (idx + 1) & mask;
+            }
+        }
+
+        private void rehash() {
+            long[] oldKeys = keys;
+            int[] oldVals = vals;
+            int newCap = oldKeys.length << 1;
+            keys = new long[newCap];
+            Arrays.fill(keys, EMPTY);
+            vals = new int[newCap];
+            mask = newCap - 1;
+            threshold = (int) (newCap * 0.70);
+            for (int i = 0; i < oldKeys.length; i++) {
+                long k = oldKeys[i];
+                if (k != EMPTY) {
+                    int idx = mix(k) & mask;
+                    while (keys[idx] != EMPTY) {
+                        idx = (idx + 1) & mask;
+                    }
+                    keys[idx] = k;
+                    vals[idx] = oldVals[i];
+                }
+            }
+        }
+
+        private static int mix(long k) {
+            k ^= k >>> 33;
+            k *= 0xff51afd7ed558ccdL;
+            k ^= k >>> 33;
+            return (int) k;
+        }
+    }
+
+    private static final class BuiltGraph {
+        int nodeCount;
+        int[] nodeLatE7;
+        int[] nodeLonE7;
+        int[] head;
+        boolean[] hasIncoming;
+        int edgeCount;
+        int[] edgeTo;
+        int[] edgeNext;
+        float[] edgeCost;
+        int[] edgeWayIdx;
+        int[] edgeVertSpan;
+
+        BuiltGraph(int initialNodeCap) {
+            nodeLatE7 = new int[initialNodeCap];
+            nodeLonE7 = new int[initialNodeCap];
+        }
+
+        int addNode(int latE7, int lonE7) {
+            if (nodeCount == nodeLatE7.length) {
+                int newCap = nodeLatE7.length * 2;
+                nodeLatE7 = Arrays.copyOf(nodeLatE7, newCap);
+                nodeLonE7 = Arrays.copyOf(nodeLonE7, newCap);
+            }
+            int idx = nodeCount++;
+            nodeLatE7[idx] = latE7;
+            nodeLonE7[idx] = lonE7;
+            return idx;
+        }
+
+        void initEdges() {
+            head = new int[nodeCount];
+            Arrays.fill(head, -1);
+            hasIncoming = new boolean[nodeCount];
+            int edgeCap = Math.max(256, nodeCount * 3);
+            edgeTo = new int[edgeCap];
+            edgeNext = new int[edgeCap];
+            edgeCost = new float[edgeCap];
+            edgeWayIdx = new int[edgeCap];
+            edgeVertSpan = new int[edgeCap];
+        }
+
+        void addOrUpdateEdge(
+                List<RoadWay> ways,
+                int from,
+                int to,
+                float cost,
+                int wayIdx,
+                int fromVert,
+                int toVert) {
+            int span = ((fromVert & 0xFFFF) << 16) | (toVert & 0xFFFF);
+            for (int e = head[from]; e != -1; e = edgeNext[e]) {
+                if (edgeTo[e] == to) {
+                    String existingStreet = trimmedStreet(ways.get(edgeWayIdx[e]));
+                    String newStreet = trimmedStreet(ways.get(wayIdx));
+                    boolean betterName = Math.abs(cost - edgeCost[e]) < 1e-4f
+                            && existingStreet.isEmpty()
+                            && !newStreet.isEmpty();
+                    if (cost < edgeCost[e] || betterName) {
+                        edgeCost[e] = cost;
+                        edgeWayIdx[e] = wayIdx;
+                        edgeVertSpan[e] = span;
+                    }
+                    hasIncoming[to] = true;
+                    return;
+                }
+            }
+            if (edgeCount == edgeTo.length) {
+                int newCap = edgeTo.length * 2;
+                edgeTo = Arrays.copyOf(edgeTo, newCap);
+                edgeNext = Arrays.copyOf(edgeNext, newCap);
+                edgeCost = Arrays.copyOf(edgeCost, newCap);
+                edgeWayIdx = Arrays.copyOf(edgeWayIdx, newCap);
+                edgeVertSpan = Arrays.copyOf(edgeVertSpan, newCap);
+            }
+            int e = edgeCount++;
+            edgeTo[e] = to;
+            edgeCost[e] = cost;
+            edgeWayIdx[e] = wayIdx;
+            edgeVertSpan[e] = span;
+            edgeNext[e] = head[from];
+            head[from] = e;
+            hasIncoming[to] = true;
         }
     }
 
     private static final class MinHeap {
         private int[] nodes = new int[256];
-        private double[] fScores = new double[256];
+        private float[] fScores = new float[256];
         private int size;
 
-        void push(int node, double f) {
+        void push(int node, float f) {
             if (size == nodes.length) {
                 int newCap = nodes.length * 2;
-                int[] nextNodes = new int[newCap];
-                double[] nextF = new double[newCap];
-                System.arraycopy(nodes, 0, nextNodes, 0, size);
-                System.arraycopy(fScores, 0, nextF, 0, size);
-                nodes = nextNodes;
-                fScores = nextF;
+                nodes = Arrays.copyOf(nodes, newCap);
+                fScores = Arrays.copyOf(fScores, newCap);
             }
             int idx = size++;
             while (idx > 0) {
@@ -99,7 +327,7 @@ public final class RoadGraphRouter {
             int lastIdx = --size;
             if (lastIdx > 0) {
                 int lastNode = nodes[lastIdx];
-                double lastF = fScores[lastIdx];
+                float lastF = fScores[lastIdx];
                 int idx = 0;
                 int half = size >>> 1;
                 while (idx < half) {
@@ -139,7 +367,24 @@ public final class RoadGraphRouter {
         if (way == null) {
             return -1.0;
         }
-        String hw = normalizeTag(way.highway);
+        return edgeCostFactor(way.highway, way.oneway, way.access, way.foot, way.bicycle,
+                bike, fast, reverseDir);
+    }
+
+    /**
+     * Evaluates the traversal cost multiplier directly from OSM tags without allocating a
+     * {@link RoadWay}.
+     */
+    public static double edgeCostFactor(
+            String highway,
+            String oneway,
+            String access,
+            String foot,
+            String bicycle,
+            boolean bike,
+            boolean fast,
+            boolean reverseDir) {
+        String hw = normalizeTag(highway);
         if (hw.isEmpty()) {
             return -1.0;
         }
@@ -152,9 +397,9 @@ public final class RoadGraphRouter {
             return -1.0;
         }
 
-        String acc = normalizeTag(way.access);
-        String ft = normalizeTag(way.foot);
-        String bic = normalizeTag(way.bicycle);
+        String acc = normalizeTag(access);
+        String ft = normalizeTag(foot);
+        String bic = normalizeTag(bicycle);
 
         if ("private".equals(acc) || "no".equals(acc)) {
             if (bike) {
@@ -177,7 +422,7 @@ public final class RoadGraphRouter {
 
         double onewayPenalty = 1.0;
         if (bike) {
-            String ow = normalizeTag(way.oneway);
+            String ow = normalizeTag(oneway);
             boolean forwardOneway = "yes".equals(ow) || "1".equals(ow) || "true".equals(ow);
             boolean reverseOneway = "-1".equals(ow);
             boolean againstOneway = (forwardOneway && reverseDir) || (reverseOneway && !reverseDir);
@@ -229,6 +474,47 @@ public final class RoadGraphRouter {
         return base * onewayPenalty;
     }
 
+    /** Returns {@code true} if the way can be traversed in at least one direction. */
+    public static boolean isPassable(RoadWay way, boolean bike, boolean fast) {
+        if (way == null) {
+            return false;
+        }
+        return edgeCostFactor(way, bike, fast, false) >= 0.0
+                || edgeCostFactor(way, bike, fast, true) >= 0.0;
+    }
+
+    /** Returns {@code true} if the road tags allow traversal in at least one direction. */
+    public static boolean isPassable(
+            String highway,
+            String oneway,
+            String access,
+            String foot,
+            String bicycle,
+            boolean bike,
+            boolean fast) {
+        return edgeCostFactor(highway, oneway, access, foot, bicycle, bike, fast, false) >= 0.0
+                || edgeCostFactor(highway, oneway, access, foot, bicycle, bike, fast, true) >= 0.0;
+    }
+
+    /** Builds the compressed graph without running A*, for unit tests. */
+    static GraphStats inspectGraph(
+            List<RoadWay> ways,
+            double startLat,
+            double startLon,
+            double endLat,
+            double endLon,
+            String vehicleMode,
+            boolean fast) {
+        if (ways == null || ways.isEmpty()
+                || !BookmarkItem.isValidCoordinate(startLat, startLon)
+                || !BookmarkItem.isValidCoordinate(endLat, endLon)) {
+            return new GraphStats(0, 0);
+        }
+        boolean bike = "bicycle".equals(vehicleMode);
+        BuiltGraph g = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast);
+        return g == null ? new GraphStats(0, 0) : new GraphStats(g.nodeCount, g.edgeCount);
+    }
+
     /**
      * Searches a lowest-cost route along {@code ways} from {@code (startLat, startLon)} to
      * {@code (endLat, endLon)} using A*.
@@ -251,14 +537,207 @@ public final class RoadGraphRouter {
         }
 
         boolean bike = "bicycle".equals(vehicleMode);
+        BuiltGraph graph = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast);
+        if (graph == null || graph.nodeCount == 0) {
+            return null;
+        }
 
-        Map<Long, Integer> keyToIndex = new HashMap<Long, Integer>();
-        List<double[]> nodeCoords = new ArrayList<double[]>();
-        List<List<Edge>> adj = new ArrayList<List<Edge>>();
+        SnapCandidates startCands = findSnapCandidates(startLat, startLon, graph, true);
+        SnapCandidates endCands = findSnapCandidates(endLat, endLon, graph, false);
+        if (startCands.count == 0 || endCands.count == 0) {
+            return null;
+        }
 
+        int nodeCount = graph.nodeCount;
+        int goalNode = nodeCount;
+        int totalNodes = nodeCount + 1;
+        int[] parentNode = new int[totalNodes];
+        int[] parentEdge = new int[totalNodes];
+        Arrays.fill(parentNode, -1);
+        Arrays.fill(parentEdge, -1);
+
+        float[] gScore = new float[totalNodes];
+        Arrays.fill(gScore, Float.POSITIVE_INFINITY);
+        boolean[] closed = new boolean[totalNodes];
+        float[] endPenalty = new float[nodeCount];
+        Arrays.fill(endPenalty, -1.0f);
+        for (int i = 0; i < endCands.count; i++) {
+            endPenalty[endCands.nodes[i]] = endCands.penalties[i];
+        }
+
+        MinHeap open = new MinHeap();
+        for (int i = 0; i < startCands.count; i++) {
+            int s = startCands.nodes[i];
+            float penalty = startCands.penalties[i];
+            if (penalty < gScore[s]) {
+                gScore[s] = penalty;
+                double sLat = graph.nodeLatE7[s] * 1e-7;
+                double sLon = graph.nodeLonE7[s] * 1e-7;
+                double h = Math.max(0.0,
+                        GeoMath.haversineMeters(sLat, sLon, endLat, endLon) - endCands.bestDist)
+                        * HEURISTIC_MIN_FACTOR;
+                open.push(s, penalty + (float) h);
+            }
+        }
+
+        // No cap on expansions: the graph is already built and in memory, and each node is
+        // expanded at most once, so the search is bounded by its size.
+        boolean found = false;
+        while (!open.isEmpty()) {
+            int current = open.popNode();
+            if (closed[current]) {
+                continue;
+            }
+            if (current == goalNode) {
+                found = true;
+                break;
+            }
+            closed[current] = true;
+
+            float gCurrent = gScore[current];
+            if (endPenalty[current] >= 0.0f) {
+                float goalG = gCurrent + endPenalty[current];
+                if (goalG < gScore[goalNode]) {
+                    gScore[goalNode] = goalG;
+                    parentNode[goalNode] = current;
+                    open.push(goalNode, goalG);
+                }
+            }
+
+            for (int e = graph.head[current]; e != -1; e = graph.edgeNext[e]) {
+                int next = graph.edgeTo[e];
+                if (closed[next]) {
+                    continue;
+                }
+                float tentativeG = gCurrent + graph.edgeCost[e];
+                if (tentativeG < gScore[next]) {
+                    gScore[next] = tentativeG;
+                    parentNode[next] = current;
+                    parentEdge[next] = e;
+                    double nextLat = graph.nodeLatE7[next] * 1e-7;
+                    double nextLon = graph.nodeLonE7[next] * 1e-7;
+                    double h = Math.max(0.0,
+                            GeoMath.haversineMeters(nextLat, nextLon, endLat, endLon) - endCands.bestDist)
+                            * HEURISTIC_MIN_FACTOR;
+                    open.push(next, tentativeG + (float) h);
+                }
+            }
+        }
+        if (!found || parentNode[goalNode] < 0) {
+            return null;
+        }
+
+        int chosenEndNode = parentNode[goalNode];
+        int chosenStartNode = chosenEndNode;
+        while (parentNode[chosenStartNode] >= 0) {
+            chosenStartNode = parentNode[chosenStartNode];
+        }
+
+        return buildRouteFromEdges(ways, graph, chosenStartNode, chosenEndNode, parentNode, parentEdge,
+                startLat, startLon, endLat, endLon);
+    }
+
+    private static BuiltGraph buildGraph(
+            List<RoadWay> ways,
+            double startLat,
+            double startLon,
+            double endLat,
+            double endLon,
+            boolean bike,
+            boolean fast) {
+        int totalPoints = 0;
+        int passableWayCount = 0;
         for (int w = 0; w < ways.size(); w++) {
             RoadWay way = ways.get(w);
-            if (way == null || way.latLonPairs == null || way.latLonPairs.length < 4) {
+            if (way == null || way.pointCount() < 2 || !isPassable(way, bike, fast)) {
+                continue;
+            }
+            totalPoints += way.pointCount();
+            passableWayCount++;
+        }
+        if (passableWayCount == 0) {
+            return null;
+        }
+
+        double midLatRad = Math.toRadians((startLat + endLat) * 0.5);
+        double snapLatDeg = MAX_SNAP_DISTANCE_METERS / 110000.0;
+        double snapLonDeg = MAX_SNAP_DISTANCE_METERS
+                / Math.max(10000.0, 111000.0 * Math.cos(midLatRad));
+
+        int mapExpected = (int) Math.min(1 << 23, Math.max(256L, (long) (totalPoints * 0.70)));
+        LongIntMap vmap = new LongIntMap(mapExpected);
+        int nodeCap = Math.max(256, Math.min(totalPoints, passableWayCount * 2));
+        BuiltGraph graph = new BuiltGraph(nodeCap);
+
+        // Pass 1: register endpoints, intersections (degree > 2), and vertices near start/goal.
+        for (int w = 0; w < ways.size(); w++) {
+            RoadWay way = ways.get(w);
+            if (way == null || way.pointCount() < 2 || !isPassable(way, bike, fast)) {
+                continue;
+            }
+            int count = way.pointCount();
+            int firstValid = -1;
+            int lastValid = -1;
+            for (int i = 0; i < count; i++) {
+                if (BookmarkItem.isValidCoordinate(way.lat(i), way.lon(i))) {
+                    if (firstValid < 0) {
+                        firstValid = i;
+                    }
+                    lastValid = i;
+                }
+            }
+            if (firstValid < 0 || firstValid == lastValid) {
+                continue;
+            }
+
+            long prevK = Long.MIN_VALUE;
+            int sinceNode = 0;
+            for (int i = firstValid; i <= lastValid; i++) {
+                double lat = way.lat(i);
+                double lon = way.lon(i);
+                if (!BookmarkItem.isValidCoordinate(lat, lon)) {
+                    prevK = Long.MIN_VALUE;
+                    sinceNode = 0;
+                    continue;
+                }
+                long k = quantizeLatLon(lat, lon);
+                boolean prevInvalid = i > firstValid
+                        && !BookmarkItem.isValidCoordinate(way.lat(i - 1), way.lon(i - 1));
+                boolean nextInvalid = i < lastValid
+                        && !BookmarkItem.isValidCoordinate(way.lat(i + 1), way.lon(i + 1));
+                boolean forcedBoundary = (i == firstValid || i == lastValid
+                        || prevInvalid || nextInvalid || sinceNode >= MAX_VERTICES_PER_EDGE);
+                if (!forcedBoundary && k == prevK) {
+                    sinceNode++;
+                    continue;
+                }
+                prevK = k;
+                boolean nearSnap = (Math.abs(lat - startLat) <= snapLatDeg
+                        && Math.abs(lon - startLon) <= snapLonDeg)
+                        || (Math.abs(lat - endLat) <= snapLatDeg
+                        && Math.abs(lon - endLon) <= snapLonDeg);
+                int st = vmap.get(k);
+                if (st == 0 && !forcedBoundary && !nearSnap) {
+                    vmap.put(k, 1);
+                    sinceNode++;
+                } else if (st == 0 || st == 1) {
+                    int nodeIdx = graph.addNode(way.latE7(i), way.lonE7(i));
+                    vmap.put(k, 2 + nodeIdx);
+                    sinceNode = 0;
+                } else {
+                    sinceNode = 0;
+                }
+            }
+        }
+        if (graph.nodeCount == 0) {
+            return null;
+        }
+
+        // Pass 2: collapse shape chains between nodes into forward-star edges.
+        graph.initEdges();
+        for (int w = 0; w < ways.size(); w++) {
+            RoadWay way = ways.get(w);
+            if (way == null || way.pointCount() < 2) {
                 continue;
             }
             double fwdFactor = edgeCostFactor(way, bike, fast, false);
@@ -267,147 +746,130 @@ public final class RoadGraphRouter {
                 continue;
             }
 
-            String streetName = way.name != null ? way.name.trim() : "";
-            double[] coords = way.latLonPairs;
-            int pairLimit = (coords.length / 2) * 2;
-            int prevNode = -1;
+            int count = way.pointCount();
+            int lastNode = -1;
+            int lastVert = -1;
+            double chainMeters = 0.0;
             double prevLat = Double.NaN;
             double prevLon = Double.NaN;
 
-            for (int i = 0; i < pairLimit; i += 2) {
-                double lat = coords[i];
-                double lon = coords[i + 1];
+            for (int i = 0; i < count; i++) {
+                double lat = way.lat(i);
+                double lon = way.lon(i);
                 if (!BookmarkItem.isValidCoordinate(lat, lon)) {
-                    prevNode = -1;
+                    lastNode = -1;
+                    prevLat = Double.NaN;
+                    chainMeters = 0.0;
                     continue;
                 }
-                int currNode = getOrCreateNode(lat, lon, keyToIndex, nodeCoords, adj);
-                if (prevNode >= 0 && currNode != prevNode) {
-                    double segMeters = GeoMath.haversineMeters(prevLat, prevLon, lat, lon);
-                    if (!Double.isNaN(segMeters) && segMeters > 0.0) {
-                        if (fwdFactor >= 0.0) {
-                            addOrUpdateEdge(adj.get(prevNode), currNode, segMeters * fwdFactor, streetName);
-                        }
-                        if (revFactor >= 0.0) {
-                            addOrUpdateEdge(adj.get(currNode), prevNode, segMeters * revFactor, streetName);
-                        }
+                if (!Double.isNaN(prevLat)) {
+                    double seg = GeoMath.haversineMeters(prevLat, prevLon, lat, lon);
+                    if (!Double.isNaN(seg) && seg > 0.0) {
+                        chainMeters += seg;
                     }
                 }
-                prevNode = currNode;
                 prevLat = lat;
                 prevLon = lon;
+                int st = vmap.get(quantizeLatLon(lat, lon));
+                if (st >= 2) {
+                    int currNode = st - 2;
+                    if (lastNode >= 0 && currNode != lastNode && chainMeters > 0.0
+                            && (i - lastVert) <= 0xFFFF) {
+                        if (fwdFactor >= 0.0) {
+                            graph.addOrUpdateEdge(ways, lastNode, currNode,
+                                    (float) (chainMeters * fwdFactor), w, lastVert, i);
+                        }
+                        if (revFactor >= 0.0) {
+                            graph.addOrUpdateEdge(ways, currNode, lastNode,
+                                    (float) (chainMeters * revFactor), w, i, lastVert);
+                        }
+                    }
+                    lastNode = currNode;
+                    lastVert = i;
+                    chainMeters = 0.0;
+                }
             }
         }
 
-        int nodeCount = nodeCoords.size();
-        if (nodeCount == 0) {
-            return null;
-        }
+        return graph;
+    }
 
-        int startNode = findNearestNode(startLat, startLon, nodeCoords, adj, true);
-        int endNode = findNearestNode(endLat, endLon, nodeCoords, adj, false);
-        if (startNode < 0 || endNode < 0) {
-            return null;
-        }
-
-        int[] parentNode = new int[nodeCount];
-        String[] parentStreet = new String[nodeCount];
-        Arrays.fill(parentNode, -1);
-
-        if (startNode != endNode) {
-            double[] gScore = new double[nodeCount];
-            Arrays.fill(gScore, Double.POSITIVE_INFINITY);
-            boolean[] closed = new boolean[nodeCount];
-
-            gScore[startNode] = 0.0;
-            MinHeap open = new MinHeap();
-            double[] startPt = nodeCoords.get(startNode);
-            double hStart = GeoMath.haversineMeters(startPt[0], startPt[1], endLat, endLon) * HEURISTIC_MIN_FACTOR;
-            open.push(startNode, hStart);
-
-            // No cap on expansions: the graph is already built and in memory, and each node is
-            // expanded at most once, so the search is bounded by its size. A cap of 25,000 used
-            // to end searches in Tokyo from about 5 km (220,000 road points at 6 km), although the
-            // route was there; searching the whole graph took about 0.1 s more on a PC.
-            boolean found = false;
-            while (!open.isEmpty()) {
-                int current = open.popNode();
-                if (closed[current]) {
-                    continue;
-                }
-                if (current == endNode) {
-                    found = true;
-                    break;
-                }
-                closed[current] = true;
-
-                List<Edge> edges = adj.get(current);
-                double gCurrent = gScore[current];
-                for (int i = 0; i < edges.size(); i++) {
-                    Edge e = edges.get(i);
-                    int next = e.to;
-                    if (closed[next]) {
-                        continue;
-                    }
-                    double tentativeG = gCurrent + e.cost;
-                    if (tentativeG < gScore[next]) {
-                        gScore[next] = tentativeG;
-                        parentNode[next] = current;
-                        parentStreet[next] = e.streetName;
-                        double[] nextPt = nodeCoords.get(next);
-                        double h = GeoMath.haversineMeters(nextPt[0], nextPt[1], endLat, endLon) * HEURISTIC_MIN_FACTOR;
-                        open.push(next, tentativeG + h);
-                    }
-                }
-            }
-            if (!found) {
+    private static GpxCodec.GpxRoute buildRouteFromEdges(
+            List<RoadWay> ways,
+            BuiltGraph graph,
+            int chosenStartNode,
+            int chosenEndNode,
+            int[] parentNode,
+            int[] parentEdge,
+            double startLat,
+            double startLon,
+            double endLat,
+            double endLon) {
+        int edgePathLen = 0;
+        for (int cur = chosenEndNode; cur != chosenStartNode; cur = parentNode[cur]) {
+            if (cur < 0 || parentEdge[cur] < 0) {
                 return null;
             }
+            edgePathLen++;
         }
-
-        // Reconstruct node sequence from startNode to endNode.
-        List<Integer> revPath = new ArrayList<Integer>();
-        List<String> revStreets = new ArrayList<String>();
-        int cur = endNode;
-        while (cur != -1) {
-            revPath.add(Integer.valueOf(cur));
-            if (cur == startNode) {
-                break;
-            }
-            revStreets.add(parentStreet[cur] != null ? parentStreet[cur] : "");
+        int[] pathEdges = new int[edgePathLen];
+        int cur = chosenEndNode;
+        for (int i = edgePathLen - 1; i >= 0; i--) {
+            pathEdges[i] = parentEdge[cur];
             cur = parentNode[cur];
         }
-        if (revPath.isEmpty() || revPath.get(revPath.size() - 1).intValue() != startNode) {
-            return null;
-        }
-        Collections.reverse(revPath);
-        Collections.reverse(revStreets);
 
-        List<double[]> points = new ArrayList<double[]>(revPath.size() + 2);
-        List<String> outStreets = new ArrayList<String>(revPath.size() + 2);
-        List<String> inStreets = new ArrayList<String>(revPath.size() + 2);
+        int estPoints = edgePathLen * 3 + 4;
+        List<double[]> points = new ArrayList<double[]>(estPoints);
+        List<String> outStreets = new ArrayList<String>(estPoints);
+        List<String> inStreets = new ArrayList<String>(estPoints);
 
-        double[] firstNodePt = nodeCoords.get(revPath.get(0).intValue());
-        double startOffset = GeoMath.haversineMeters(startLat, startLon, firstNodePt[0], firstNodePt[1]);
+        double firstLat = graph.nodeLatE7[chosenStartNode] * 1e-7;
+        double firstLon = graph.nodeLonE7[chosenStartNode] * 1e-7;
+        String firstStreet = edgePathLen > 0
+                ? trimmedStreet(ways.get(graph.edgeWayIdx[pathEdges[0]])) : "";
+        double startOffset = GeoMath.haversineMeters(startLat, startLon, firstLat, firstLon);
         if (!Double.isNaN(startOffset) && startOffset >= 2.0) {
             points.add(new double[] { startLat, startLon, Double.NaN });
-            outStreets.add(revStreets.isEmpty() ? "" : revStreets.get(0));
+            outStreets.add(firstStreet);
             inStreets.add("");
         }
 
-        for (int i = 0; i < revPath.size(); i++) {
-            double[] pt = nodeCoords.get(revPath.get(i).intValue());
-            String outName = i < revStreets.size() ? revStreets.get(i) : "";
-            String inName = i > 0 ? revStreets.get(i - 1) : (revStreets.isEmpty() ? "" : revStreets.get(0));
-            points.add(new double[] { pt[0], pt[1], Double.NaN });
-            outStreets.add(outName);
-            inStreets.add(inName);
+        points.add(new double[] { firstLat, firstLon, Double.NaN });
+        outStreets.add(firstStreet);
+        inStreets.add(firstStreet);
+
+        for (int i = 0; i < edgePathLen; i++) {
+            int e = pathEdges[i];
+            RoadWay way = ways.get(graph.edgeWayIdx[e]);
+            String street = trimmedStreet(way);
+            String nextEdgeStreet = (i + 1 < edgePathLen)
+                    ? trimmedStreet(ways.get(graph.edgeWayIdx[pathEdges[i + 1]])) : "";
+
+            int span = graph.edgeVertSpan[e];
+            int fromV = (span >>> 16) & 0xFFFF;
+            int toV = span & 0xFFFF;
+            int step = fromV <= toV ? 1 : -1;
+            for (int v = fromV + step; ; v += step) {
+                double lat = way.lat(v);
+                double lon = way.lon(v);
+                if (BookmarkItem.isValidCoordinate(lat, lon)) {
+                    boolean isLastOfEdge = (v == toV);
+                    points.add(new double[] { lat, lon, Double.NaN });
+                    inStreets.add(street);
+                    outStreets.add(isLastOfEdge ? nextEdgeStreet : street);
+                }
+                if (v == toV) {
+                    break;
+                }
+            }
         }
 
         double[] lastPoint = points.get(points.size() - 1);
         double endOffset = GeoMath.haversineMeters(lastPoint[0], lastPoint[1], endLat, endLon);
         if (!Double.isNaN(endOffset) && endOffset >= 2.0) {
-            String tailStreet = revStreets.isEmpty() ? "" : revStreets.get(revStreets.size() - 1);
+            String tailStreet = edgePathLen > 0
+                    ? trimmedStreet(ways.get(graph.edgeWayIdx[pathEdges[edgePathLen - 1]])) : "";
             if (!outStreets.isEmpty() && outStreets.get(outStreets.size() - 1).isEmpty()) {
                 outStreets.set(outStreets.size() - 1, tailStreet);
             }
@@ -428,7 +890,8 @@ public final class RoadGraphRouter {
             double[] prev = points.get(i - 1);
             double[] curr = points.get(i);
             double d = GeoMath.haversineMeters(prev[0], prev[1], curr[0], curr[1]);
-            cumulative[i] = cumulative[i - 1] + (!Double.isNaN(d) && !Double.isInfinite(d) ? d : 0.0);
+            cumulative[i] = cumulative[i - 1]
+                    + (!Double.isNaN(d) && !Double.isInfinite(d) ? d : 0.0);
         }
         double totalDistance = cumulative[points.size() - 1];
 
@@ -477,22 +940,8 @@ public final class RoadGraphRouter {
         return new GpxCodec.GpxRoute(points, segments, enrichedCues, totalDistance);
     }
 
-    private static int getOrCreateNode(
-            double lat,
-            double lon,
-            Map<Long, Integer> keyToIndex,
-            List<double[]> nodeCoords,
-            List<List<Edge>> adj) {
-        long key = quantizeLatLon(lat, lon);
-        Integer existing = keyToIndex.get(Long.valueOf(key));
-        if (existing != null) {
-            return existing.intValue();
-        }
-        int idx = nodeCoords.size();
-        keyToIndex.put(Long.valueOf(key), Integer.valueOf(idx));
-        nodeCoords.add(new double[] { lat, lon });
-        adj.add(new ArrayList<Edge>(4));
-        return idx;
+    private static String trimmedStreet(RoadWay way) {
+        return (way != null && way.name != null) ? way.name.trim() : "";
     }
 
     private static long quantizeLatLon(double lat, double lon) {
@@ -501,47 +950,65 @@ public final class RoadGraphRouter {
         return (qLat << 32) | (qLon & 0xFFFFFFFFL);
     }
 
-    private static int findNearestNode(
+    private static final class SnapCandidates {
+        final int[] nodes;
+        final float[] penalties;
+        final int count;
+        final double bestDist;
+
+        SnapCandidates(int[] nodes, float[] penalties, int count, double bestDist) {
+            this.nodes = nodes;
+            this.penalties = penalties;
+            this.count = count;
+            this.bestDist = bestDist;
+        }
+    }
+
+    private static SnapCandidates findSnapCandidates(
             double targetLat,
             double targetLon,
-            List<double[]> nodeCoords,
-            List<List<Edge>> adj,
+            BuiltGraph graph,
             boolean requireOutgoing) {
-        int bestNode = -1;
-        double bestDist = MAX_SNAP_DISTANCE_METERS;
-        for (int i = 0; i < nodeCoords.size(); i++) {
-            if (requireOutgoing && adj.get(i).isEmpty()) {
+        int cap = 16;
+        int[] nodes = new int[cap];
+        double[] dists = new double[cap];
+        int count = 0;
+        double bestDist = Double.POSITIVE_INFINITY;
+
+        for (int i = 0; i < graph.nodeCount; i++) {
+            if (requireOutgoing && graph.head[i] == -1) {
                 continue;
             }
-            double[] pt = nodeCoords.get(i);
-            double d = GeoMath.haversineMeters(targetLat, targetLon, pt[0], pt[1]);
-            if (!Double.isNaN(d) && d <= bestDist) {
-                bestDist = d;
-                bestNode = i;
+            if (!requireOutgoing && !graph.hasIncoming[i] && graph.head[i] == -1) {
+                continue;
+            }
+            double d = GeoMath.haversineMeters(
+                    targetLat, targetLon,
+                    graph.nodeLatE7[i] * 1e-7, graph.nodeLonE7[i] * 1e-7);
+            if (!Double.isNaN(d) && d <= MAX_SNAP_DISTANCE_METERS) {
+                if (count == cap) {
+                    cap *= 2;
+                    nodes = Arrays.copyOf(nodes, cap);
+                    dists = Arrays.copyOf(dists, cap);
+                }
+                nodes[count] = i;
+                dists[count] = d;
+                count++;
+                if (d < bestDist) {
+                    bestDist = d;
+                }
             }
         }
-        return bestNode;
+
+        float[] penalties = new float[count];
+        for (int i = 0; i < count; i++) {
+            penalties[i] = (float) ((dists[i] - bestDist) * SNAP_COST_FACTOR);
+        }
+        return new SnapCandidates(nodes, penalties, count, count > 0 ? bestDist : 0.0);
     }
 
     private static String normalizeTag(String value) {
         return value != null ? value.trim().toLowerCase(Locale.ROOT) : "";
-    }
-
-    private static void addOrUpdateEdge(List<Edge> edges, int to, double cost, String streetName) {
-        for (int i = 0; i < edges.size(); i++) {
-            Edge existing = edges.get(i);
-            if (existing.to == to) {
-                boolean betterName = Math.abs(cost - existing.cost) < 1e-6
-                        && existing.streetName.isEmpty()
-                        && streetName != null
-                        && !streetName.isEmpty();
-                if (cost < existing.cost || betterName) {
-                    edges.set(i, new Edge(to, cost, streetName != null ? streetName : existing.streetName));
-                }
-                return;
-            }
-        }
-        edges.add(new Edge(to, cost, streetName));
     }
 
     private static boolean isExplicitlyAllowed(String tag) {
