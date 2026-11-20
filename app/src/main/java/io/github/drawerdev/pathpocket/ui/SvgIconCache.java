@@ -26,6 +26,7 @@ public final class SvgIconCache {
     public static final String ICON_CLOSE = "close";
     public static final String ICON_ARROW_BACK = "arrow_back";
     public static final String ICON_COMPASS = "compass";
+    public static final String ICON_COMPASS_HEADING = "compass_heading";
     public static final String ICON_ZOOM_IN = "zoom_in";
     public static final String ICON_ZOOM_OUT = "zoom_out";
     public static final String ICON_MY_LOCATION = "my_location";
@@ -142,6 +143,12 @@ public final class SvgIconCache {
             return "<circle stroke=\"" + color + "\" stroke-width=\"1.6\" cx=\"12\" cy=\"12\" r=\"9\"/>"
                     + "<polygon fill=\"" + accent + "\" stroke=\"" + accent + "\" stroke-width=\"1\" points=\"12,5 9.5,12 14.5,12\"/>"
                     + "<polygon fill=\"none\" stroke=\"" + color + "\" stroke-width=\"1.2\" points=\"9.5,12 14.5,12 12,19\"/>";
+        }
+        if (ICON_COMPASS_HEADING.equals(iconName)) {
+            // Solid navigation arrow: a silhouette that stays distinct from the ring compass
+            // even on a 28dp black-and-white E-Ink screen.
+            return "<polygon fill=\"" + color + "\" stroke=\"" + color + "\" stroke-width=\"1\" "
+                    + "stroke-linejoin=\"round\" points=\"12,3 20,20.5 12,16 4,20.5\"/>";
         }
         if (ICON_ZOOM_IN.equals(iconName)) {
             return "<path stroke=\"" + color + "\" d=\"M12 5V19M5 12H19\"/>";

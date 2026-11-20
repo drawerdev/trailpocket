@@ -10,6 +10,9 @@
     <string name="action_collapse">縮小</string>
     <string name="btn_my_location">現在地</string>
     <string name="btn_compass">北向きにリセット</string>
+    <string name="btn_compass_heading_up">進行方向を上。タップで北を上</string>
+    <string name="compass_mode_heading_up">進行方向を上</string>
+    <string name="compass_mode_north_up">北を上</string>
     <string name="btn_zoom_in">拡大</string>
     <string name="btn_zoom_out">縮小</string>
     <string name="btn_lock_touch">誤タッチ防止</string>

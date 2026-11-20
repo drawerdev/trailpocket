@@ -52,6 +52,9 @@ import io.github.drawerdev.pathpocket.data.StorageLocator;
  * and configuration changes.
  */
 public final class NavigationSession {
+    /** A GPS course older than this is not carried into a new navigation session. */
+    private static final long GPS_BEARING_HOLD_MS = 4500L;
+
     public interface UiListener {
         void onLocationUpdated(
                 double lat,
@@ -906,6 +909,13 @@ public final class NavigationSession {
         pendingArrivedUpdate = null;
         latestNavUpdate = null;
         rerouteInProgress = false;
+        // A course from an earlier walk must not steer this one. Starting while already moving
+        // keeps a fresh course, so the first seconds of navigation already face the right way.
+        long nowElapsed = SystemClock.elapsedRealtime();
+        if (lastGpsBearingElapsedMs <= 0L
+                || (nowElapsed - lastGpsBearingElapsedMs) >= GPS_BEARING_HOLD_MS) {
+            hasLastGpsBearing = false;
+        }
         if (previewRoute != null && !previewRoute.getTrackPoints().isEmpty()) {
             engine.startRoute(previewRoute, selLat, selLon);
             engine.setRerouteEnabled(!previewImportedGpx);

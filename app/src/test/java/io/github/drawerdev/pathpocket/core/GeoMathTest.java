@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -153,6 +154,37 @@ public class GeoMathTest {
 
         double smoothedStep = GeoMath.smoothAzimuthDegrees(355.0, 15.0, 0.25);
         assertEquals(0.0, smoothedStep, 1e-6);
+    }
+
+    @Test
+    public void shouldPreferGpsBearing_holdsDuringNavigationAndExpiresOutside() {
+        assertFalse(GeoMath.shouldPreferGpsBearing(false, false, 1000L, 2000L, 4500L));
+        assertFalse(GeoMath.shouldPreferGpsBearing(true, false, 1000L, 2000L, 4500L));
+
+        // Navigating: a course seen once stays in use however long the user stands still.
+        assertTrue(GeoMath.shouldPreferGpsBearing(true, true, 1000L, 60000L, 4500L));
+        assertTrue(GeoMath.shouldPreferGpsBearing(true, true, 1000L, 1000L, 4500L));
+
+        // Outside navigation only a recent course is used.
+        assertTrue(GeoMath.shouldPreferGpsBearing(false, true, 1000L, 5499L, 4500L));
+        assertFalse(GeoMath.shouldPreferGpsBearing(false, true, 1000L, 5500L, 4500L));
+        assertFalse(GeoMath.shouldPreferGpsBearing(false, true, 0L, 1000L, 4500L));
+    }
+
+    @Test
+    public void applyMagneticDeclination_westEastAndBoundary() {
+        assertEquals(352.2, GeoMath.applyMagneticDeclination(0.0, -7.8), 1e-6);
+        assertEquals(15.0, GeoMath.applyMagneticDeclination(0.0, 15.0), 1e-6);
+        assertEquals(7.2, GeoMath.applyMagneticDeclination(15.0, -7.8), 1e-6);
+
+        // 350 + 15 crosses north to 5; 355 - 5 stays at 350.
+        assertEquals(5.0, GeoMath.applyMagneticDeclination(350.0, 15.0), 1e-6);
+        assertEquals(350.0, GeoMath.applyMagneticDeclination(355.0, -5.0), 1e-6);
+        assertEquals(0.0, GeoMath.applyMagneticDeclination(10.0, -10.0), 1e-6);
+
+        assertTrue(Double.isNaN(GeoMath.applyMagneticDeclination(Double.NaN, 5.0)));
+        assertTrue(Double.isNaN(GeoMath.applyMagneticDeclination(Double.POSITIVE_INFINITY, 5.0)));
+        assertEquals(90.0, GeoMath.applyMagneticDeclination(90.0, Double.NaN), 1e-6);
     }
 
     @Test

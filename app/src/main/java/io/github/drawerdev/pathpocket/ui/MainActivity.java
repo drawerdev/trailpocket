@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.hardware.GeomagneticField;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -101,6 +102,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private static final float SENSOR_LOW_PASS_ALPHA = 0.20f;
     private static final long SENSOR_UI_INTERVAL_MS = 160L;
     private static final long GPS_BEARING_HOLD_MS = 4500L;
+    private static final long DECLINATION_RECALC_MS = 60000L;
+    private static final double DECLINATION_RECALC_DISTANCE_M = 50000.0;
     private static final long AGPS_COOLDOWN_MS = 60000L;
     private static final long LOCATION_STATUS_TICK_MS = 5000L;
 
@@ -119,6 +122,12 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private boolean hasMagnet;
     private boolean hasCompassHeading;
     private float currentAzimuthDeg;
+    private GeomagneticField geomagneticField;
+    private double geomagneticLat = Double.NaN;
+    private double geomagneticLon = Double.NaN;
+    private long geomagneticElapsedMs;
+    private float magneticDeclinationDeg;
+    private boolean hasMagneticDeclination;
     private long lastSensorUiElapsedMs;
     private float lastRenderedBearingDeg;
 
@@ -643,9 +652,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         findViewById(R.id.btn_compass).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                navSession.setHeadingUp(false);
-                lastRenderedBearingDeg = 0f;
-                mapController.resetNorth();
+                onCompassButtonClicked();
             }
         });
         findViewById(R.id.btn_zoom_in).setOnClickListener(new View.OnClickListener() {
@@ -665,9 +672,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             public void onClick(View v) {
                 navSession.clearManualAnchor();
                 navSession.setFollowLocation(true);
-                navSession.setHeadingUp(true);
                 userRequestedMyLocation = true;
                 updateCrosshairAndAnchorUi();
+                updateCompassButtonUi();
                 if (!NavigationSession.hasAnyLocationPermission(MainActivity.this)) {
                     requestLocationPermissionIfNeeded();
                     return;
@@ -687,7 +694,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     userRequestedMyLocation = false;
                     updateCrosshairAndAnchorUi();
                     refreshLocationStatusUi();
-                    if (navSession.isNavActive()) {
+                    if (navSession.isNavActive() && navSession.isHeadingUp()) {
                         float activeHeading = getActiveHeadingDeg();
                         if (!Float.isNaN(activeHeading)) {
                             lastRenderedBearingDeg = activeHeading;
@@ -944,6 +951,58 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         btnVoice.setContentDescription(getString(on ? R.string.voice_turn_off : R.string.voice_turn_on));
     }
 
+    /** Switches the compass button between heading-up and north-up while navigating. */
+    private void onCompassButtonClicked() {
+        if (!navSession.isNavActive()) {
+            navSession.setHeadingUp(false);
+            lastRenderedBearingDeg = 0f;
+            mapController.resetNorth();
+            updateCompassButtonUi();
+            return;
+        }
+        if (navSession.isHeadingUp()) {
+            navSession.setHeadingUp(false);
+            lastRenderedBearingDeg = 0f;
+            mapController.resetNorth();
+            Toast.makeText(this, R.string.compass_mode_north_up, Toast.LENGTH_SHORT).show();
+        } else {
+            navSession.setHeadingUp(true);
+            navSession.setFollowLocation(true);
+            updateCrosshairAndAnchorUi();
+            if (!navSession.hasManualAnchor() && navSession.hasLastKnownLocation()) {
+                mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
+            }
+            float heading = getActiveHeadingDeg();
+            if (!Float.isNaN(heading)) {
+                lastRenderedBearingDeg = (float) GeoMath.normalizeDegrees(heading);
+                mapController.setBearingDegrees(lastRenderedBearingDeg);
+            }
+            Toast.makeText(this, R.string.compass_mode_heading_up, Toast.LENGTH_SHORT).show();
+        }
+        updateCompassButtonUi();
+    }
+
+    /**
+     * Shows the compass mode: a solid heading arrow while the map follows the walking direction,
+     * and the ring-and-needle compass when north is up.
+     */
+    private void updateCompassButtonUi() {
+        if (btnCompass == null) {
+            return;
+        }
+        boolean eink = AppPrefs.isEinkTheme(this);
+        if (navSession.isNavActive() && navSession.isHeadingUp()) {
+            int color = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_primary);
+            SvgIconCache.apply(btnCompass, SvgIconCache.ICON_COMPASS_HEADING, 19f, color);
+            btnCompass.setContentDescription(getString(R.string.btn_compass_heading_up));
+        } else {
+            int stroke = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_text_primary);
+            int north = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_danger);
+            SvgIconCache.applyCompass(btnCompass, 19f, stroke, north);
+            btnCompass.setContentDescription(getString(R.string.btn_compass));
+        }
+    }
+
     /**
      * Keeps the screen on while navigating, so the route and the next turn stay in sight without
      * touching the device. The flag belongs to this window: it is dropped when the app leaves
@@ -958,6 +1017,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     }
 
     private void applySheetState() {
+        updateCompassButtonUi();
         updateVoiceButtonUi();
         updateKeepScreenOn();
         boolean visible = navSession.hasSelection();
@@ -1398,13 +1458,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 eink ? R.color.pp_eink_fg : R.color.pp_text_secondary);
         int accentPrimaryColor = getResources().getColor(
                 eink ? R.color.pp_eink_fg : R.color.pp_primary);
-        int northNeedleColor = getResources().getColor(
-                eink ? R.color.pp_eink_fg : R.color.pp_danger);
         SvgIconCache.apply(btnMenu, SvgIconCache.ICON_MENU, 18f, iconPrimaryColor);
         SvgIconCache.apply(btnClearSelection, SvgIconCache.ICON_CLOSE, 15f, iconSecondaryColor);
         SvgIconCache.apply(btnSpotlightClear, SvgIconCache.ICON_CLOSE, 14f, iconSecondaryColor);
         SvgIconCache.apply(btnTouchLock, SvgIconCache.ICON_LOCK, 15f, iconPrimaryColor);
-        SvgIconCache.applyCompass(btnCompass, 19f, iconPrimaryColor, northNeedleColor);
+        updateCompassButtonUi();
         btnVoice.setBackgroundResource(ctrlBg);
         updateVoiceButtonUi();
         SvgIconCache.apply(btnZoomIn, SvgIconCache.ICON_ZOOM_IN, 17f, iconPrimaryColor);
@@ -2592,17 +2650,18 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
-    /** Whether a recent GPS course (moving, good fix) should win over the compass. */
-    private boolean isGpsBearingFresh(long nowElapsed) {
-        if (!navSession.hasLastGpsBearing()) {
-            return false;
-        }
-        long at = navSession.getLastGpsBearingElapsedMs();
-        return at > 0L && (nowElapsed - at) < GPS_BEARING_HOLD_MS;
+    /** Whether a recorded GPS course should win over the compass. */
+    private boolean shouldPreferGpsBearing(long nowElapsed) {
+        return GeoMath.shouldPreferGpsBearing(
+                navSession.isNavActive(),
+                navSession.hasLastGpsBearing(),
+                navSession.getLastGpsBearingElapsedMs(),
+                nowElapsed,
+                GPS_BEARING_HOLD_MS);
     }
 
     private float getActiveHeadingDeg() {
-        if (isGpsBearingFresh(SystemClock.elapsedRealtime())) {
+        if (shouldPreferGpsBearing(SystemClock.elapsedRealtime())) {
             return navSession.getLastGpsBearingDeg();
         }
         return hasCompassHeading ? currentAzimuthDeg : Float.NaN;
@@ -2614,6 +2673,52 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             lastRenderedBearingDeg = (float) GeoMath.normalizeDegrees(bearingDeg);
             mapController.setBearingDegrees(lastRenderedBearingDeg);
         }
+    }
+
+    /**
+     * Keeps a magnetic declination for the current place so the compass can be shown against true
+     * north. The field is rebuilt only when the place is unknown, has moved far, or has aged, never
+     * on every sensor event.
+     */
+    private void refreshMagneticDeclinationIfNeeded() {
+        double lat;
+        double lon;
+        if (navSession.hasLastKnownLocation()) {
+            lat = navSession.getLastKnownLat();
+            lon = navSession.getLastKnownLon();
+        } else {
+            LatLong center = mapController != null ? mapController.getCenter() : null;
+            if (center != null) {
+                lat = center.latitude;
+                lon = center.longitude;
+            } else if (!Double.isNaN(geomagneticLat) && !Double.isNaN(geomagneticLon)) {
+                lat = geomagneticLat;
+                lon = geomagneticLon;
+            } else {
+                lat = AppPrefs.getLastLat(this);
+                lon = AppPrefs.getLastLon(this);
+            }
+        }
+        if (!BookmarkItem.isValidCoordinate(lat, lon)) {
+            return;
+        }
+        long nowElapsed = SystemClock.elapsedRealtime();
+        boolean rebuild = geomagneticField == null
+                || Double.isNaN(geomagneticLat)
+                || Double.isNaN(geomagneticLon)
+                || (nowElapsed - geomagneticElapsedMs) >= DECLINATION_RECALC_MS
+                || GeoMath.haversineMeters(geomagneticLat, geomagneticLon, lat, lon)
+                        >= DECLINATION_RECALC_DISTANCE_M;
+        if (!rebuild) {
+            return;
+        }
+        geomagneticField = new GeomagneticField((float) lat, (float) lon, 0f,
+                System.currentTimeMillis());
+        magneticDeclinationDeg = geomagneticField.getDeclination();
+        geomagneticLat = lat;
+        geomagneticLon = lon;
+        geomagneticElapsedMs = nowElapsed;
+        hasMagneticDeclination = true;
     }
 
     @Override
@@ -2669,6 +2774,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             return;
         }
 
+        refreshMagneticDeclinationIfNeeded();
+        if (hasMagneticDeclination) {
+            measuredDeg = GeoMath.applyMagneticDeclination(measuredDeg, magneticDeclinationDeg);
+        }
+
         if (!hasCompassHeading) {
             currentAzimuthDeg = (float) measuredDeg;
             hasCompassHeading = true;
@@ -2682,7 +2792,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         lastSensorUiElapsedMs = nowElapsed;
 
-        if (isGpsBearingFresh(nowElapsed)) {
+        if (shouldPreferGpsBearing(nowElapsed)) {
             return;
         }
 

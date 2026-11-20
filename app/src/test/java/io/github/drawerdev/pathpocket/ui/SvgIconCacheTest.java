@@ -18,6 +18,7 @@ public class SvgIconCacheTest {
                 SvgIconCache.ICON_CLOSE,
                 SvgIconCache.ICON_ARROW_BACK,
                 SvgIconCache.ICON_COMPASS,
+                SvgIconCache.ICON_COMPASS_HEADING,
                 SvgIconCache.ICON_ZOOM_IN,
                 SvgIconCache.ICON_ZOOM_OUT,
                 SvgIconCache.ICON_MY_LOCATION,
@@ -44,6 +45,25 @@ public class SvgIconCacheTest {
     public void buildSvgDocument_unknownReturnsNull() {
         assertNull(SvgIconCache.buildSvgDocument("unknown_icon", 0xFF000000, 0xFF000000));
         assertNull(SvgIconCache.buildSvgDocument(null, 0xFF000000, 0xFF000000));
+    }
+
+    @Test
+    public void headingCompassIcon_hasDistinctSilhouetteAndCacheKey() {
+        String heading = SvgIconCache.buildSvgDocument(
+                SvgIconCache.ICON_COMPASS_HEADING, 0xFF202124, 0xFF202124);
+        String northUp = SvgIconCache.buildSvgDocument(
+                SvgIconCache.ICON_COMPASS, 0xFF202124, 0xFFD93025);
+        assertNotNull(heading);
+        assertNotNull(northUp);
+        assertFalse(heading.equals(northUp));
+        assertFalse(heading.contains("<circle"));
+        assertTrue(heading.contains("<polygon"));
+
+        String headingKey = SvgIconCache.buildCacheKey(
+                SvgIconCache.ICON_COMPASS_HEADING, 36, 0xFF202124, 0xFF202124);
+        String northUpKey = SvgIconCache.buildCacheKey(
+                SvgIconCache.ICON_COMPASS, 36, 0xFF202124, 0xFF202124);
+        assertNotEquals(northUpKey, headingKey);
     }
 
     @Test

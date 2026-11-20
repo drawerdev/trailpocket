@@ -246,6 +246,54 @@ public final class GeoMath {
     }
 
     /**
+     * Decides whether a GPS course should win over the compass heading.
+     *
+     * <p>During navigation a GPS course that has been seen once is kept even when the device
+     * stops moving, so the map does not swing to the compass each time the user pauses. Outside
+     * navigation only a recent GPS course is used; after {@code nonNavHoldMs} the compass takes
+     * over again.</p>
+     *
+     * @param navActive          whether turn-by-turn navigation is running
+     * @param hasGpsBearing      whether a GPS course has been recorded
+     * @param gpsBearingElapsedMs monotonic time of that course, 0 or less when unknown
+     * @param nowElapsedMs       current monotonic time
+     * @param nonNavHoldMs       how long a GPS course stays valid outside navigation
+     * @return true when the GPS course should be preferred over the compass
+     */
+    public static boolean shouldPreferGpsBearing(
+            boolean navActive,
+            boolean hasGpsBearing,
+            long gpsBearingElapsedMs,
+            long nowElapsedMs,
+            long nonNavHoldMs) {
+        if (!hasGpsBearing) {
+            return false;
+        }
+        if (navActive) {
+            return true;
+        }
+        return gpsBearingElapsedMs > 0L && (nowElapsedMs - gpsBearingElapsedMs) < nonNavHoldMs;
+    }
+
+    /**
+     * Converts a magnetic compass azimuth to a true-north azimuth by adding the magnetic
+     * declination for the current place.
+     *
+     * @param magneticAzimuthDeg magnetic azimuth in degrees
+     * @param declinationDeg     magnetic declination in degrees (east positive)
+     * @return true azimuth in {@code [0, 360)}, or {@code Double.NaN} if the azimuth is non-finite
+     */
+    public static double applyMagneticDeclination(double magneticAzimuthDeg, double declinationDeg) {
+        if (!isFinite(magneticAzimuthDeg)) {
+            return Double.NaN;
+        }
+        if (!isFinite(declinationDeg)) {
+            return normalizeDegrees(magneticAzimuthDeg);
+        }
+        return normalizeDegrees(magneticAzimuthDeg + declinationDeg);
+    }
+
+    /**
      * Computes the shortest signed angular difference from {@code fromDegrees} to {@code toDegrees}
      * in {@code [-180, 180]}.
      *
