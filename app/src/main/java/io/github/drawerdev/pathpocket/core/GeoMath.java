@@ -245,6 +245,61 @@ public final class GeoMath {
         return normalized;
     }
 
+    /** Returns the vertical camera offset that puts a followed position in the lower map area. */
+    public static double computeNavCameraShiftPx(int viewHeightPx, int topInsetPx, int bottomInsetPx,
+            boolean headingUp) {
+        if (viewHeightPx <= 0) {
+            return 0.0;
+        }
+        int safeTop = Math.max(0, Math.min(viewHeightPx / 2, topInsetPx));
+        int safeBottom = Math.max(0, Math.min(viewHeightPx - safeTop - 1, bottomInsetPx));
+        int visibleH = viewHeightPx - safeTop - safeBottom;
+        if (visibleH <= 0) {
+            return 0.0;
+        }
+        return safeTop + visibleH * (headingUp ? 0.72 : 0.50) - viewHeightPx * 0.5;
+    }
+
+    /** Converts a screen-down offset into a Mercator pixel movement along the screen-up bearing. */
+    public static double[] computeLookAheadPixelDelta(double upBearingDeg, double shiftPx) {
+        if (!isFinite(upBearingDeg) || !isFinite(shiftPx) || shiftPx == 0.0) {
+            return new double[] { 0.0, 0.0 };
+        }
+        double rad = Math.toRadians(upBearingDeg);
+        return new double[] { shiftPx * Math.sin(rad), -shiftPx * Math.cos(rad) };
+    }
+
+    /** Finds the first route point at least 15 metres ahead of the origin, or uses the destination. */
+    public static double computeInitialRouteBearingDeg(double originLat, double originLon,
+            List<double[]> trackPoints, double fallbackDestLat, double fallbackDestLon) {
+        if (!isFinite(originLat) || !isFinite(originLon)) {
+            return Double.NaN;
+        }
+        int nearest = -1;
+        double nearestDistance = Double.POSITIVE_INFINITY;
+        if (trackPoints != null) {
+            for (int i = 0; i < trackPoints.size(); i++) {
+                double[] point = trackPoints.get(i);
+                if (point == null || point.length < 2 || !isFinite(point[0]) || !isFinite(point[1])) {
+                    continue;
+                }
+                double distance = haversineMeters(originLat, originLon, point[0], point[1]);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearest = i;
+                }
+            }
+            for (int i = Math.max(0, nearest); i < trackPoints.size(); i++) {
+                double[] point = trackPoints.get(i);
+                if (point != null && point.length >= 2 && isFinite(point[0]) && isFinite(point[1])
+                        && haversineMeters(originLat, originLon, point[0], point[1]) >= 15.0) {
+                    return bearingDegrees(originLat, originLon, point[0], point[1]);
+                }
+            }
+        }
+        return bearingDegrees(originLat, originLon, fallbackDestLat, fallbackDestLon);
+    }
+
     /**
      * Decides whether a GPS course should win over the compass heading.
      *

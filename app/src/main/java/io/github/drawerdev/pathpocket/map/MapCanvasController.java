@@ -754,6 +754,29 @@ public final class MapCanvasController {
         mapView.setCenter(new LatLong(lat, lon));
     }
 
+    /** Centers navigation by shifting the camera in Mercator pixels, not the framebuffer. */
+    public void setCenterForNavigation(double lat, double lon, int targetZoom, float upBearingDeg,
+            double shiftPx, boolean applyRotation) {
+        int effectiveZoom = targetZoom > 0 ? targetZoom : getZoomLevel();
+        byte min = mapView.getModel().mapViewPosition.getZoomLevelMin();
+        byte max = mapView.getModel().mapViewPosition.getZoomLevelMax();
+        effectiveZoom = Math.max(min, Math.min(max, effectiveZoom));
+        int tileSize = mapView.getModel().displayModel.getTileSize();
+        long mapSize = MercatorProjection.getMapSize((byte) effectiveZoom, tileSize);
+        double pixelX = MercatorProjection.longitudeToPixelX(Math.max(-180.0, Math.min(180.0, lon)), mapSize);
+        double pixelY = MercatorProjection.latitudeToPixelY(Math.max(-85.0, Math.min(85.0, lat)), mapSize);
+        double bearing = Float.isNaN(upBearingDeg) || Float.isInfinite(upBearingDeg) ? 0.0 : upBearingDeg;
+        double[] delta = GeoMath.computeLookAheadPixelDelta(bearing, shiftPx);
+        pixelX = Math.max(0.0, Math.min((double) mapSize, pixelX + delta[0]));
+        pixelY = Math.max(0.0, Math.min((double) mapSize, pixelY + delta[1]));
+        double shiftedLat = Math.max(-85.0, Math.min(85.0, MercatorProjection.pixelYToLatitude(pixelY, mapSize)));
+        double shiftedLon = Math.max(-180.0, Math.min(180.0, MercatorProjection.pixelXToLongitude(pixelX, mapSize)));
+        setCenterAndZoom(shiftedLat, shiftedLon, targetZoom);
+        if (applyRotation && !Float.isNaN(upBearingDeg) && !Float.isInfinite(upBearingDeg)) {
+            setBearingDegrees(upBearingDeg);
+        }
+    }
+
     /**
      * Fits the given polyline points within the unobscured map area (excluding top chrome and
      * bottom sheet insets) at North-Up orientation so an entire calculated or imported route

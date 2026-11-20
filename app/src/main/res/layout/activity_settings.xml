@@ -93,6 +93,25 @@
                 android:textSize="13sp" />
         </RadioGroup>
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/pref_button_size_title"
+            android:textColor="@color/pp_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <RadioGroup
+            android:id="@+id/rg_button_size"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+            <RadioButton android:id="@+id/rb_button_size_compact" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_compact" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_button_size_standard" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_standard" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_button_size_large" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_large" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+        </RadioGroup>
+
         <CheckBox
             android:id="@+id/chk_fast_route"
             android:layout_width="match_parent"

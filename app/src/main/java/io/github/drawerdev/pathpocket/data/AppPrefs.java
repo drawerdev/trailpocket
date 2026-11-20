@@ -3,6 +3,7 @@ package io.github.drawerdev.pathpocket.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import io.github.drawerdev.pathpocket.core.UiButtonSize;
 
 public final class AppPrefs {
     public static final String THEME_LIGHT = "light";
@@ -21,6 +22,7 @@ public final class AppPrefs {
     private static final String KEY_LAST_ZOOM = "last_zoom";
     private static final String KEY_MODE = "travel_mode";
     private static final String KEY_SPOTLIGHT_PROFILE = "spotlight_profile";
+    private static final String KEY_BUTTON_SIZE = "button_size";
 
     private AppPrefs() {
     }
@@ -139,5 +141,17 @@ public final class AppPrefs {
 
     public static void setSpotlightProfile(Context context, String profile) {
         prefs(context).edit().putString(KEY_SPOTLIGHT_PROFILE, profile).apply();
+    }
+
+    public static String getButtonSize(Context context) {
+        String value = prefs(context).getString(KEY_BUTTON_SIZE, UiButtonSize.SIZE_STANDARD);
+        return UiButtonSize.SIZE_COMPACT.equals(value) || UiButtonSize.SIZE_LARGE.equals(value)
+                ? value : UiButtonSize.SIZE_STANDARD;
+    }
+
+    public static void setButtonSize(Context context, String preset) {
+        prefs(context).edit().putString(KEY_BUTTON_SIZE,
+                UiButtonSize.SIZE_COMPACT.equals(preset) || UiButtonSize.SIZE_LARGE.equals(preset)
+                        ? preset : UiButtonSize.SIZE_STANDARD).apply();
     }
 }

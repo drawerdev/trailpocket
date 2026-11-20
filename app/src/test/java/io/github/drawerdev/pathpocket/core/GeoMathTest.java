@@ -19,6 +19,29 @@ import static org.junit.Assert.assertTrue;
 public class GeoMathTest {
 
     @Test
+    public void navLookAhead_helpersHandleInsetsDirectionsAndFallback() {
+        assertEquals(110.0, GeoMath.computeNavCameraShiftPx(500, 0, 0, true), 0.001);
+        assertEquals(78.0, GeoMath.computeNavCameraShiftPx(500, 40, 60, true), 0.001);
+        assertEquals(-10.0, GeoMath.computeNavCameraShiftPx(500, 40, 60, false), 0.001);
+        assertEquals(0.0, GeoMath.computeNavCameraShiftPx(500, 50, 50, false), 0.001);
+        assertEquals(0.0, GeoMath.computeNavCameraShiftPx(0, 0, 0, true), 0.0);
+        assertEquals(0.0, GeoMath.computeNavCameraShiftPx(-1, 0, 0, true), 0.0);
+        assertEquals(-10.0, GeoMath.computeLookAheadPixelDelta(0, 10)[1], 0.001);
+        assertEquals(10.0, GeoMath.computeLookAheadPixelDelta(90, 10)[0], 0.001);
+        assertEquals(10.0, GeoMath.computeLookAheadPixelDelta(180, 10)[1], 0.001);
+        assertEquals(-10.0, GeoMath.computeLookAheadPixelDelta(270, 10)[0], 0.001);
+        assertEquals(0.0, GeoMath.computeLookAheadPixelDelta(Double.NaN, 10)[0], 0.0);
+        assertEquals(0.0, GeoMath.computeLookAheadPixelDelta(0, 0)[1], 0.0);
+        List<double[]> route = Arrays.asList(new double[] {35.0, 139.0}, new double[] {35.00005, 139.0},
+                new double[] {35.001, 139.0});
+        assertEquals(0.0, GeoMath.computeInitialRouteBearingDeg(35.0, 139.0, route, 34.0, 138.0), 2.0);
+        assertEquals(90.0, GeoMath.computeInitialRouteBearingDeg(35.0, 139.0,
+                Collections.<double[]>emptyList(), 35.0, 140.0), 2.0);
+        assertTrue(Double.isNaN(GeoMath.computeInitialRouteBearingDeg(Double.NaN, 139.0,
+                route, 35.0, 140.0)));
+    }
+
+    @Test
     public void haversineMeters_identicalAndKnownPoints() {
         assertEquals(0.0, GeoMath.haversineMeters(35.681236, 139.767125, 35.681236, 139.767125), 1e-6);
 

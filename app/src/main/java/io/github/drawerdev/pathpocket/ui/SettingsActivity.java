@@ -13,6 +13,7 @@ import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api20Insets;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
+import io.github.drawerdev.pathpocket.core.UiButtonSize;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 
 public class SettingsActivity extends Activity {
@@ -42,6 +43,7 @@ public class SettingsActivity extends Activity {
 
         CheckBox chkVoice = (CheckBox) findViewById(R.id.chk_voice_guidance);
         RadioGroup rgTheme = (RadioGroup) findViewById(R.id.rg_theme_mode);
+        RadioGroup rgButtonSize = (RadioGroup) findViewById(R.id.rg_button_size);
         CheckBox chkFast = (CheckBox) findViewById(R.id.chk_fast_route);
         CheckBox chkRecord = (CheckBox) findViewById(R.id.chk_record_gpx);
         CheckBox chkVolumeZoom = (CheckBox) findViewById(R.id.chk_volume_zoom);
@@ -57,6 +59,10 @@ public class SettingsActivity extends Activity {
         } else {
             rgTheme.check(R.id.rb_theme_light);
         }
+        String buttonSize = AppPrefs.getButtonSize(this);
+        rgButtonSize.check(UiButtonSize.SIZE_COMPACT.equals(buttonSize) ? R.id.rb_button_size_compact
+                : (UiButtonSize.SIZE_LARGE.equals(buttonSize) ? R.id.rb_button_size_large
+                : R.id.rb_button_size_standard));
         chkFast.setChecked(AppPrefs.isFastRoute(this));
         chkRecord.setChecked(AppPrefs.isRecordGpx(this));
         chkVolumeZoom.setChecked(AppPrefs.isVolumeZoomEnabled(this));
@@ -85,6 +91,17 @@ public class SettingsActivity extends Activity {
                     newMode = AppPrefs.THEME_EINK;
                 }
                 AppPrefs.setThemeMode(SettingsActivity.this, newMode);
+                hasChanges = true;
+                setResult(RESULT_OK);
+            }
+        });
+        rgButtonSize.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                AppPrefs.setButtonSize(SettingsActivity.this,
+                        checkedId == R.id.rb_button_size_compact ? UiButtonSize.SIZE_COMPACT
+                                : (checkedId == R.id.rb_button_size_large ? UiButtonSize.SIZE_LARGE
+                                : UiButtonSize.SIZE_STANDARD));
                 hasChanges = true;
                 setResult(RESULT_OK);
             }

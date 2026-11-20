@@ -209,6 +209,10 @@
     <string name="pref_theme_light">標準（ライト）</string>
     <string name="pref_theme_dark">夜間（ダーク）</string>
     <string name="pref_theme_eink">日光下・E-Ink高コントラスト（白黒）</string>
+    <string name="pref_button_size_title">ボタンの大きさ</string>
+    <string name="pref_button_size_compact">小</string>
+    <string name="pref_button_size_standard">標準</string>
+    <string name="pref_button_size_large">大</string>
     <string name="pref_fast_route">速達寄りルートを優先（OFFで静かな道寄り）</string>
     <string name="pref_record_gpx">ナビ中にGPX軌跡を記録する</string>
     <string name="pref_volume_zoom">音量 +/- キーで地図の拡大・縮小を行う</string>

@@ -74,6 +74,7 @@ import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
 import io.github.drawerdev.pathpocket.core.TurnCue;
+import io.github.drawerdev.pathpocket.core.UiButtonSize;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.FileImporter;
 import io.github.drawerdev.pathpocket.map.MapCanvasController;
@@ -227,6 +228,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private int insetT;
     private int insetR;
     private int insetB;
+    private UiButtonSize uiButtonSize;
 
     private boolean sheetCollapsed;
     private boolean userRequestedMyLocation;
@@ -273,7 +275,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 }
             });
         }
-        applySmallScreenAdjustments();
+        applyButtonSizeStyling();
 
         double initLat = AppPrefs.getLastLat(this);
         double initLon = AppPrefs.getLastLon(this);
@@ -659,12 +661,14 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             @Override
             public void onClick(View v) {
                 mapController.zoomIn();
+                recenterForActiveNavIfFollowing();
             }
         });
         findViewById(R.id.btn_zoom_out).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 mapController.zoomOut();
+                recenterForActiveNavIfFollowing();
             }
         });
         findViewById(R.id.btn_my_location).setOnClickListener(new View.OnClickListener() {
@@ -690,17 +694,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     double lat = navSession.getLastKnownLat();
                     double lon = navSession.getLastKnownLon();
                     mapController.showMyLocation(lat, lon, navSession.getLastKnownAcc(), getActiveHeadingDeg());
-                    mapController.setCenter(lat, lon);
+                    if (navSession.isNavActive()) centerCameraOnPoint(lat, lon, 0, navSession.isHeadingUp());
+                    else mapController.setCenter(lat, lon);
                     userRequestedMyLocation = false;
                     updateCrosshairAndAnchorUi();
                     refreshLocationStatusUi();
-                    if (navSession.isNavActive() && navSession.isHeadingUp()) {
-                        float activeHeading = getActiveHeadingDeg();
-                        if (!Float.isNaN(activeHeading)) {
-                            lastRenderedBearingDeg = activeHeading;
-                            mapController.setBearingDegrees(activeHeading);
-                        }
-                    }
                 } else if (cached != null) {
                     mapController.setCenter(cached.getLatitude(), cached.getLongitude());
                     userRequestedMyLocation = false;
@@ -896,34 +894,79 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
     }
 
-    private void applySmallScreenAdjustments() {
+    private void applyButtonSizeStyling() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float widthDp = dm.widthPixels / dm.density;
         float heightDp = dm.heightPixels / dm.density;
-        if (Math.min(widthDp, heightDp) <= 320f || heightDp <= 440f) {
-            if (heightDp < 360f) {
-                chipScroll.setVisibility(View.GONE);
-            }
-            findViewById(R.id.btn_zoom_in).setVisibility(View.GONE);
-            findViewById(R.id.btn_zoom_out).setVisibility(View.GONE);
-            int smallSize = Math.round(28f * dm.density);
-            shrinkSquareControl(findViewById(R.id.btn_compass), smallSize);
-            shrinkSquareControl(btnVoice, smallSize);
-            shrinkSquareControl(findViewById(R.id.btn_my_location), smallSize);
-            shrinkSquareControl(btnTouchLock, smallSize);
-            View topInner = findViewById(R.id.top_container);
-            topInner.setPadding(topBasePadL, Math.round(3f * dm.density), topBasePadR, Math.round(2f * dm.density));
-            captureBaseInsetsLayoutMetrics();
+        uiButtonSize = UiButtonSize.resolve(AppPrefs.getButtonSize(this), widthDp, heightDp);
+        chipScroll.setVisibility(uiButtonSize.hideChips ? View.GONE : View.VISIBLE);
+        btnZoomIn.setVisibility(uiButtonSize.hideZoomButtons ? View.GONE : View.VISIBLE);
+        btnZoomOut.setVisibility(uiButtonSize.hideZoomButtons ? View.GONE : View.VISIBLE);
+        setSquareControl(btnMyLocation, uiButtonSize.myLocationDp, dm);
+        setSquareControl(btnCompass, uiButtonSize.roundDp, dm);
+        setSquareControl(btnVoice, uiButtonSize.roundDp, dm);
+        setSquareControl(btnZoomIn, uiButtonSize.roundDp, dm);
+        setSquareControl(btnZoomOut, uiButtonSize.roundDp, dm);
+        setSquareControl(btnTouchLock, uiButtonSize.touchLockDp, dm);
+        setSquareControl(btnSpotlightClear, uiButtonSize.bannerHeightDp, dm);
+        setHeight(btnGpxRec, uiButtonSize.pillHeightDp, dm, uiButtonSize.pillTextSp);
+        setHeight(btnSetAnchorCenter, uiButtonSize.pillHeightDp, dm, uiButtonSize.pillTextSp);
+        setMinimumHeight(searchBarRow, uiButtonSize.searchHeightDp, dm, 0f);
+        setSquareControl(btnMenu, uiButtonSize.searchButtonDp, dm);
+        setSquareControl(btnClearSelection, uiButtonSize.searchButtonDp, dm);
+        ((TextView) findViewById(R.id.txt_search_trigger)).setTextSize(uiButtonSize.searchTextSp);
+        int[] chips = { R.id.chip_food_supplies, R.id.chip_transit, R.id.chip_toilets,
+                R.id.chip_emergency, R.id.chip_bookmarks };
+        for (int id : chips) {
+            TextView chip = (TextView) findViewById(id);
+            setHeight(chip, uiButtonSize.chipHeightDp, dm, uiButtonSize.chipTextSp);
+            int pad = Math.round(uiButtonSize.chipPaddingDp * dm.density);
+            chip.setPadding(pad, chip.getPaddingTop(), pad, chip.getPaddingBottom());
         }
+        setSquareControl(btnSheetCollapse, uiButtonSize.sheetIconDp, dm);
+        setSquareControl(btnSheetClose, uiButtonSize.sheetIconDp, dm);
+        setHeight(btnModeWalk, uiButtonSize.modeHeightDp, dm, 0f);
+        setHeight(btnModeBike, uiButtonSize.modeHeightDp, dm, 0f);
+        setHeight(btnRouteCalc, uiButtonSize.primaryHeightDp, dm, uiButtonSize.primaryTextSp);
+        setHeight(btnNavToggle, uiButtonSize.primaryHeightDp, dm, uiButtonSize.primaryTextSp);
+        setHeight(btnBookmarkToggle, uiButtonSize.primaryHeightDp, dm, uiButtonSize.primaryTextSp);
+        int[] secondary = { R.id.btn_sheet_mini_nav, R.id.btn_sheet_here, R.id.btn_sheet_anchor,
+                R.id.btn_sheet_reverse, R.id.btn_sheet_edit_bookmark };
+        for (int id : secondary) setHeight(findViewById(id), uiButtonSize.secondaryHeightDp, dm, uiButtonSize.secondaryTextSp);
+        int[] banners = { R.id.btn_spotlight_list, R.id.btn_location_settings, R.id.btn_anchor_use_gps,
+                R.id.btn_open_data_manager };
+        for (int id : banners) setMinimumHeight(findViewById(id), uiButtonSize.bannerHeightDp, dm, uiButtonSize.bannerTextSp);
+        topBasePadT = Math.round((uiButtonSize.compactTopPadding ? 3f : 6f) * dm.density);
+        topBasePadB = Math.round((uiButtonSize.compactTopPadding ? 2f : 6f) * dm.density);
+        applyMainInsets();
     }
 
-    private static void shrinkSquareControl(View v, int sizePx) {
+    private static void setSquareControl(View v, float sizeDp, DisplayMetrics dm) {
+        int sizePx = Math.round(sizeDp * dm.density);
         ViewGroup.LayoutParams lp = v.getLayoutParams();
         if (lp != null) {
             lp.width = sizePx;
             lp.height = sizePx;
             v.setLayoutParams(lp);
         }
+        int padPx = Math.round(Math.max(4f, Math.min(12f, sizeDp * 0.16f)) * dm.density);
+        v.setPadding(padPx, padPx, padPx, padPx);
+    }
+
+    private static void setHeight(View v, float heightDp, DisplayMetrics dm, float textSp) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp != null) { lp.height = Math.round(heightDp * dm.density); v.setLayoutParams(lp); }
+        v.setMinimumHeight(0);
+        if (textSp > 0f && v instanceof TextView) ((TextView) v).setTextSize(textSp);
+    }
+
+    private static void setMinimumHeight(View v, float heightDp, DisplayMetrics dm, float textSp) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp != null) { lp.height = ViewGroup.LayoutParams.WRAP_CONTENT; v.setLayoutParams(lp); }
+        v.setMinimumHeight(Math.round(heightDp * dm.density));
+        int horizontalPadding = Math.round(Math.max(4f, heightDp * 0.2f) * dm.density);
+        v.setPadding(horizontalPadding, v.getPaddingTop(), horizontalPadding, v.getPaddingBottom());
+        if (textSp > 0f && v instanceof TextView) ((TextView) v).setTextSize(textSp);
     }
 
     /**
@@ -947,7 +990,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         boolean eink = AppPrefs.isEinkTheme(this);
         int color = getResources().getColor(eink ? R.color.pp_eink_fg
                 : (on ? R.color.pp_text_primary : R.color.pp_danger));
-        SvgIconCache.apply(btnVoice, on ? SvgIconCache.ICON_VOICE_ON : SvgIconCache.ICON_VOICE_OFF, 18f, color);
+        SvgIconCache.apply(btnVoice, on ? SvgIconCache.ICON_VOICE_ON : SvgIconCache.ICON_VOICE_OFF,
+                uiButtonSize != null ? uiButtonSize.roundIconDp : 18f, color);
         btnVoice.setContentDescription(getString(on ? R.string.voice_turn_off : R.string.voice_turn_on));
     }
 
@@ -964,19 +1008,17 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             navSession.setHeadingUp(false);
             lastRenderedBearingDeg = 0f;
             mapController.resetNorth();
+            recenterForActiveNavIfFollowing();
             Toast.makeText(this, R.string.compass_mode_north_up, Toast.LENGTH_SHORT).show();
         } else {
             navSession.setHeadingUp(true);
             navSession.setFollowLocation(true);
             updateCrosshairAndAnchorUi();
-            if (!navSession.hasManualAnchor() && navSession.hasLastKnownLocation()) {
-                mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
-            }
             float heading = getActiveHeadingDeg();
             if (!Float.isNaN(heading)) {
                 lastRenderedBearingDeg = (float) GeoMath.normalizeDegrees(heading);
-                mapController.setBearingDegrees(lastRenderedBearingDeg);
             }
+            recenterForActiveNavIfFollowing(true);
             Toast.makeText(this, R.string.compass_mode_heading_up, Toast.LENGTH_SHORT).show();
         }
         updateCompassButtonUi();
@@ -993,12 +1035,13 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         boolean eink = AppPrefs.isEinkTheme(this);
         if (navSession.isNavActive() && navSession.isHeadingUp()) {
             int color = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_primary);
-            SvgIconCache.apply(btnCompass, SvgIconCache.ICON_COMPASS_HEADING, 19f, color);
+            SvgIconCache.apply(btnCompass, SvgIconCache.ICON_COMPASS_HEADING,
+                    uiButtonSize != null ? uiButtonSize.roundIconDp : 19f, color);
             btnCompass.setContentDescription(getString(R.string.btn_compass_heading_up));
         } else {
             int stroke = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_text_primary);
             int north = getResources().getColor(eink ? R.color.pp_eink_fg : R.color.pp_danger);
-            SvgIconCache.applyCompass(btnCompass, 19f, stroke, north);
+            SvgIconCache.applyCompass(btnCompass, uiButtonSize != null ? uiButtonSize.roundIconDp : 19f, stroke, north);
             btnCompass.setContentDescription(getString(R.string.btn_compass));
         }
     }
@@ -1033,7 +1076,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 eink ? R.color.pp_eink_fg : R.color.pp_text_secondary);
         SvgIconCache.apply(btnSheetCollapse,
                 sheetCollapsed ? SvgIconCache.ICON_CHEVRON_UP : SvgIconCache.ICON_CHEVRON_DOWN,
-                16f, secondaryIconColor);
+                uiButtonSize.sheetIconDp * 0.5f, secondaryIconColor);
         btnSheetCollapse.setContentDescription(getString(
                 sheetCollapsed ? R.string.action_expand : R.string.action_collapse));
         btnSheetClose.setVisibility(navActive ? View.GONE : View.VISIBLE);
@@ -1458,20 +1501,21 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 eink ? R.color.pp_eink_fg : R.color.pp_text_secondary);
         int accentPrimaryColor = getResources().getColor(
                 eink ? R.color.pp_eink_fg : R.color.pp_primary);
-        SvgIconCache.apply(btnMenu, SvgIconCache.ICON_MENU, 18f, iconPrimaryColor);
-        SvgIconCache.apply(btnClearSelection, SvgIconCache.ICON_CLOSE, 15f, iconSecondaryColor);
-        SvgIconCache.apply(btnSpotlightClear, SvgIconCache.ICON_CLOSE, 14f, iconSecondaryColor);
-        SvgIconCache.apply(btnTouchLock, SvgIconCache.ICON_LOCK, 15f, iconPrimaryColor);
+        SvgIconCache.apply(btnMenu, SvgIconCache.ICON_MENU, uiButtonSize.searchButtonDp * 0.5f, iconPrimaryColor);
+        SvgIconCache.apply(btnClearSelection, SvgIconCache.ICON_CLOSE, uiButtonSize.searchButtonDp * 0.4f, iconSecondaryColor);
+        SvgIconCache.apply(btnSpotlightClear, SvgIconCache.ICON_CLOSE,
+                uiButtonSize.bannerHeightDp * 0.45f, iconSecondaryColor);
+        SvgIconCache.apply(btnTouchLock, SvgIconCache.ICON_LOCK, uiButtonSize.touchLockIconDp, iconPrimaryColor);
         updateCompassButtonUi();
         btnVoice.setBackgroundResource(ctrlBg);
         updateVoiceButtonUi();
-        SvgIconCache.apply(btnZoomIn, SvgIconCache.ICON_ZOOM_IN, 17f, iconPrimaryColor);
-        SvgIconCache.apply(btnZoomOut, SvgIconCache.ICON_ZOOM_OUT, 17f, iconPrimaryColor);
-        SvgIconCache.apply(btnMyLocation, SvgIconCache.ICON_MY_LOCATION, 20f, accentPrimaryColor);
-        SvgIconCache.apply(btnSheetClose, SvgIconCache.ICON_CLOSE, 15f, iconSecondaryColor);
+        SvgIconCache.apply(btnZoomIn, SvgIconCache.ICON_ZOOM_IN, uiButtonSize.roundIconDp, iconPrimaryColor);
+        SvgIconCache.apply(btnZoomOut, SvgIconCache.ICON_ZOOM_OUT, uiButtonSize.roundIconDp, iconPrimaryColor);
+        SvgIconCache.apply(btnMyLocation, SvgIconCache.ICON_MY_LOCATION, uiButtonSize.myLocationIconDp, accentPrimaryColor);
+        SvgIconCache.apply(btnSheetClose, SvgIconCache.ICON_CLOSE, uiButtonSize.sheetIconDp * 0.45f, iconSecondaryColor);
         SvgIconCache.apply(btnSheetCollapse,
                 sheetCollapsed ? SvgIconCache.ICON_CHEVRON_UP : SvgIconCache.ICON_CHEVRON_DOWN,
-                16f, iconSecondaryColor);
+                uiButtonSize.sheetIconDp * 0.5f, iconSecondaryColor);
 
         if (eink) {
             navBannerPanel.setBackgroundColor(getResources().getColor(R.color.pp_eink_fg));
@@ -1558,7 +1602,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             mapController.showMyLocation(navSession.getLastKnownLat(), navSession.getLastKnownLon(),
                     navSession.getLastKnownAcc(), getActiveHeadingDeg());
             if (navSession.isFollowLocation() && !navSession.hasManualAnchor()) {
-                mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
+                if (navSession.isNavActive()) recenterForActiveNavIfFollowing();
+                else mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
             }
             hasLastDrawnFix = false;
         } else {
@@ -1901,6 +1946,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             } else {
                 mapController.clearRecordedTrack();
             }
+            mapView.post(new Runnable() {
+                @Override public void run() {
+                    if (!isFinishing() && !isDestroyed()) recenterForActiveNavIfFollowing();
+                }
+            });
         } else {
             searchBarPanel.setVisibility(View.VISIBLE);
             navBannerPanel.setVisibility(View.GONE);
@@ -2055,9 +2105,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 ? getResources().getColor(R.color.pp_eink_fg)
                 : getResources().getColor(R.color.pp_text_primary);
         btnModeWalk.setBackgroundResource(bike ? normalBg : selectedBg);
-        SvgIconCache.apply(btnModeWalk, SvgIconCache.ICON_WALK, 18f, bike ? darkText : white);
+        SvgIconCache.apply(btnModeWalk, SvgIconCache.ICON_WALK,
+                uiButtonSize.modeHeightDp * 0.55f, bike ? darkText : white);
         btnModeBike.setBackgroundResource(bike ? selectedBg : normalBg);
-        SvgIconCache.apply(btnModeBike, SvgIconCache.ICON_BIKE, 18f, bike ? white : darkText);
+        SvgIconCache.apply(btnModeBike, SvgIconCache.ICON_BIKE,
+                uiButtonSize.modeHeightDp * 0.55f, bike ? white : darkText);
     }
 
     private void calculatePreviewRoute(final boolean startNavOnDone) {
@@ -2140,7 +2192,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         if (navSession.hasManualAnchor()) {
             double lat = navSession.getAnchorLat();
             double lon = navSession.getAnchorLon();
-            mapController.setCenterAndZoom(lat, lon, targetZoom);
+            centerCameraOnPoint(lat, lon, targetZoom, navSession.isHeadingUp());
             return;
         }
         if (!navSession.hasLastKnownLocation()) {
@@ -2151,10 +2203,40 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             double lon = navSession.getLastKnownLon();
             mapController.showMyLocation(lat, lon, navSession.getLastKnownAcc(), getActiveHeadingDeg());
             refreshLocationStatusUi();
-            mapController.setCenterAndZoom(lat, lon, targetZoom);
+            centerCameraOnPoint(lat, lon, targetZoom, navSession.isHeadingUp());
             userRequestedMyLocation = false;
         } else {
             userRequestedMyLocation = true;
+        }
+    }
+
+    private void centerCameraOnPoint(double lat, double lon, int targetZoom, boolean applyRotation) {
+        boolean headingUp = navSession.isNavActive() && navSession.isHeadingUp();
+        float bearing = headingUp ? lastRenderedBearingDeg : 0f;
+        if (headingUp && applyRotation) {
+            float activeBearing = getActiveHeadingDeg();
+            if (!Float.isNaN(activeBearing)) {
+                bearing = (float) GeoMath.normalizeDegrees(activeBearing);
+                lastRenderedBearingDeg = bearing;
+            }
+        }
+        int topInset = topContainer.getHeight();
+        int bottomInset = bottomSheetScroll.getVisibility() == View.VISIBLE ? bottomSheetScroll.getHeight() : 0;
+        double shift = GeoMath.computeNavCameraShiftPx(mapView.getHeight(), topInset, bottomInset, headingUp);
+        mapController.setCenterForNavigation(lat, lon, targetZoom, bearing, shift,
+                applyRotation && headingUp && !Float.isNaN(bearing));
+    }
+
+    private void recenterForActiveNavIfFollowing() {
+        recenterForActiveNavIfFollowing(false);
+    }
+
+    private void recenterForActiveNavIfFollowing(boolean applyRotation) {
+        if (!navSession.isNavActive() || !navSession.isFollowLocation()) return;
+        if (navSession.hasManualAnchor()) {
+            centerCameraOnPoint(navSession.getAnchorLat(), navSession.getAnchorLon(), 0, applyRotation);
+        } else if (navSession.hasLastKnownLocation()) {
+            centerCameraOnPoint(navSession.getLastKnownLat(), navSession.getLastKnownLon(), 0, applyRotation);
         }
     }
 
@@ -2169,13 +2251,27 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         updateRecButtonUi();
         applySheetState();
 
-        centerOnActiveOriginForNav(true);
-
         float initialHeading = getActiveHeadingDeg();
+        if (Float.isNaN(initialHeading) && (navSession.hasManualAnchor() || navSession.hasLastKnownLocation())) {
+            GpxCodec.GpxRoute preview = navSession.getPreviewRoute();
+            initialHeading = (float) GeoMath.computeInitialRouteBearingDeg(
+                    navSession.hasManualAnchor() ? navSession.getAnchorLat() : navSession.getLastKnownLat(),
+                    navSession.hasManualAnchor() ? navSession.getAnchorLon() : navSession.getLastKnownLon(),
+                    preview != null ? preview.getTrackPoints() : null, navSession.getSelLat(), navSession.getSelLon());
+        }
         if (!Float.isNaN(initialHeading)) {
             lastRenderedBearingDeg = initialHeading;
-            mapController.setBearingDegrees(initialHeading);
         }
+        centerOnActiveOriginForNav(true);
+        final MainActivity activity = this;
+        mapView.post(new Runnable() {
+            @Override public void run() {
+                if (!activity.isFinishing() && !activity.isDestroyed()
+                        && activity.navSession.isNavActive() && activity.navSession.isFollowLocation()) {
+                    activity.recenterForActiveNavIfFollowing();
+                }
+            }
+        });
 
         GpxCodec.GpxRoute route = navSession.getPreviewRoute();
         if (route != null && !route.getTrackPoints().isEmpty()) {
@@ -2232,6 +2328,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         updateCrosshairAndAnchorUi();
         updateRecButtonUi();
         applySheetState();
+        mapController.resetNorth();
+        lastRenderedBearingDeg = 0f;
+        if (navSession.isFollowLocation() && navSession.hasLastKnownLocation() && !navSession.hasManualAnchor()) {
+            mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
+        }
         GpxCodec.GpxRoute route = navSession.getPreviewRoute();
         if (route != null && route.getTrackPoints().size() >= 2) {
             applyRouteSummaryToSheet(route, -1);
@@ -2239,8 +2340,6 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             updateSubtitleForSelection();
         }
         mapController.clearRecordedTrack();
-        lastRenderedBearingDeg = 0f;
-        mapController.resetNorth();
     }
 
     private void confirmStopNavigation() {
@@ -2499,7 +2598,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             if (userRequestedMyLocation
                     || mapController.getLoadedMapCount() == 0
                     || mapController.isInsideLoadedMaps(lat, lon)) {
-                mapController.setCenter(lat, lon);
+                if (navSession.isNavActive()) centerCameraOnPoint(lat, lon, 0, false);
+                else mapController.setCenter(lat, lon);
                 userRequestedMyLocation = false;
             }
         }
@@ -2637,6 +2737,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         mapController.clearRecordedTrack();
         lastRenderedBearingDeg = 0f;
         mapController.resetNorth();
+        if (navSession.isFollowLocation() && navSession.hasLastKnownLocation() && !navSession.hasManualAnchor()) {
+            mapController.setCenter(navSession.getLastKnownLat(), navSession.getLastKnownLon());
+        }
     }
 
     @Override
@@ -2670,8 +2773,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private void applyHeadingRotation(float bearingDeg) {
         double diff = Math.abs(GeoMath.shortestSignedAngleDeltaDeg(lastRenderedBearingDeg, bearingDeg));
         if (diff >= 6.0) {
-            lastRenderedBearingDeg = (float) GeoMath.normalizeDegrees(bearingDeg);
-            mapController.setBearingDegrees(lastRenderedBearingDeg);
+            if (navSession.isNavActive() && navSession.isFollowLocation()) recenterForActiveNavIfFollowing(true);
+            else {
+                lastRenderedBearingDeg = (float) GeoMath.normalizeDegrees(bearingDeg);
+                mapController.setBearingDegrees(lastRenderedBearingDeg);
+            }
         }
     }
 
@@ -2871,7 +2977,13 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             mapController.reloadMapsAndThemeIfNeeded(AppPrefs.getThemeMode(this), createLongPressListener());
             LatLong c = mapController.getCenter();
             mapController.centerOnLoadedMapsIfNeeded(c != null, c != null ? c.latitude : 0.0, c != null ? c.longitude : 0.0);
+            if (requestCode == REQ_SETTINGS) applyButtonSizeStyling();
             applyUiThemeStyling();
+            if (navSession.isNavActive() && navSession.isFollowLocation()) {
+                mapView.post(new Runnable() { @Override public void run() {
+                    if (!isFinishing() && !isDestroyed()) recenterForActiveNavIfFollowing();
+                } });
+            }
             refreshMapStatusBanner();
             if (activeSpotlightCategory != null) {
                 runSpotlightQuery(activeSpotlightCategory);
@@ -3118,6 +3230,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             } else {
                 mapController.zoomOut();
             }
+            recenterForActiveNavIfFollowing();
             return true;
         }
         return super.onKeyDown(keyCode, event);

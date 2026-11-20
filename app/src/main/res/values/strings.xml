@@ -212,6 +212,10 @@
     <string name="pref_theme_light">Daylight (Light)</string>
     <string name="pref_theme_dark">Night (Dark)</string>
     <string name="pref_theme_eink">High Contrast / E-Ink (Sun &amp; B&amp;W)</string>
+    <string name="pref_button_size_title">Button size</string>
+    <string name="pref_button_size_compact">Small</string>
+    <string name="pref_button_size_standard">Standard</string>
+    <string name="pref_button_size_large">Large</string>
     <string name="pref_fast_route">Prefer faster route (vs. quiet/scenic)</string>
     <string name="pref_record_gpx">Record GPX track during navigation</string>
     <string name="pref_volume_zoom">Use hardware Volume +/- keys to zoom map</string>
