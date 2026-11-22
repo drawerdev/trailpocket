@@ -6,7 +6,7 @@
   Motif safe area: everything stays inside the circle centred at (54, 54), radius 46.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
-  <rect id="background" width="108" height="108" fill="#16265E"/>
+  <rect id="background" width="108" height="108" fill="#14532D"/>
   <g id="foreground">
     <!-- Route: start (32,78), two bends, end (70,50). Width 12, sharp corners, round ends. -->
     <path id="route" d="M32,78 L46,47 L57,64 L70,50" fill="none" stroke="#FFFFFF"
