@@ -12,6 +12,7 @@
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Android 8.0 and newer: adaptive icon |
 | `app/src/main/res/drawable-v26/ic_launcher_foreground.xml` | Adaptive icon foreground: the same paths as the master, not scaled |
 | `app/src/main/res/values/colors.xml` `ic_launcher_background` | Adaptive icon background: `#6246EA` |
+| `app/src/main/res/drawable-v26/ic_launcher_monochrome.xml` | Themed icon layer (Android 13 and newer): the same picture in one colour, with the route cut out |
 | `old/` | Earlier icons, kept for the record |
 
 ## Changing the icon
