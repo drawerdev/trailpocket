@@ -1,29 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!--
-  Adaptive icon foreground, from art/icon/trailpocket-icon.svg.
-  The launcher shows only the middle 72 x 72 of the 108 x 108 layer, so the master motif is
-  scaled by 72/108 around the centre: the masked icon then looks like the whole master.
--->
+<!-- Adaptive icon foreground: the same paths as art/icon/trailpocket-icon.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.6666667"
-        android:scaleY="0.6666667">
-        <path
-            android:pathData="M32,78 L46,47 L57,64 L70,50"
-            android:strokeColor="#FFFFFF"
-            android:strokeWidth="12"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="miter"
-            android:strokeMiterLimit="4" />
-        <path
-            android:fillColor="#00C2FF"
-            android:pathData="M70,53 L59.63,44.19 A16,16 0 1,1 80.37,44.19 Z" />
-    </group>
+    <!-- Hem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,28.2 H74 A4,4 0 0 1 78,32.2 V33.8 A4,4 0 0 1 74,37.8 H34 A4,4 0 0 1 30,33.8 V32.2 A4,4 0 0 1 34,28.2 Z" />
+    <!-- Pocket cut from a city map -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31.5,41.4 H76.5 A1.5,1.5 0 0 1 78,42.9 V62 Q78,69.5 71.4,73 L57.6,80.8 Q54,82.8 50.4,80.8 L36.6,73 Q30,69.5 30,62 V42.9 A1.5,1.5 0 0 1 31.5,41.4 Z" />
+    <!-- Side street -->
+    <path
+        android:strokeColor="#6246EA"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.8"
+        android:pathData="M26.00,64.68 L82.00,57.02" />
+    <!-- Gap around the route -->
+    <path
+        android:strokeColor="#6246EA"
+        android:strokeLineJoin="round"
+        android:strokeWidth="15.6"
+        android:pathData="M63.09,38.60 L64.60,59.40 L45.60,62.00 L46.20,88.00" />
+    <!-- Route -->
+    <path
+        android:fillColor="#FFC93C"
+        android:pathData="M58.98,41.40 L67.60,41.40 L68.89,59.09 A4.3,4.3 0 0 1 65.18,63.66 L49.99,65.74 L50.33,80.76 L41.62,75.84 L41.30,62.10 A4.3,4.3 0 0 1 45.02,57.74 L60.02,55.69 Z" />
 </vector>
