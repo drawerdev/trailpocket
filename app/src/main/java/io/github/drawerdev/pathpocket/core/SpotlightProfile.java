@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * Pure Java definition of demand-driven Spotlight categories and regional OSM tag profiles.
- * Decouples user-facing needs ("Food &amp; Supplies", "Transit", "Toilets", "Emergency")
+ * Decouples user-facing needs ("Restaurants", "Food &amp; Supplies", "Stations", "Bus stops", "Emergency")
  * from regional OSM tagging differences (Japan broad local-shop/Michi-no-Eki set vs. Global default).
  */
 public final class SpotlightProfile {
@@ -22,16 +22,13 @@ public final class SpotlightProfile {
     public static final String PROFILE_GLOBAL = "global";
 
     public static final String CAT_FOOD_SUPPLIES = "food_supplies";
-    public static final String CAT_TRANSIT = "transit";
-    public static final String CAT_TOILETS = "toilets";
+    public static final String CAT_EAT = "eat";
+    public static final String CAT_STATION = "station";
+    public static final String CAT_BUS_STOP = "bus_stop";
     public static final String CAT_EMERGENCY = "emergency";
     public static final String CAT_BOOKMARKS = "bookmarks";
 
-    /**
-     * Legacy category keys retained for backward compatibility with existing callers/tests.
-     */
-    public static final String LEGACY_STATION = "station";
-    public static final String LEGACY_BUS_STOP = "bus_stop";
+    /** Old key for {@link #CAT_FOOD_SUPPLIES}, still accepted. */
     public static final String LEGACY_CONVENIENCE = "convenience";
 
     /**
@@ -68,6 +65,10 @@ public final class SpotlightProfile {
             this.poiCategoryTitles = Collections.unmodifiableList(poiCategoryTitles);
         }
     }
+
+    private static final String[] EATERIES = {
+            "restaurant", "fast_food", "cafe", "pub", "bar", "food_court", "ice_cream"
+    };
 
     private static final Map<String, CategorySpec> GLOBAL_SPECS = buildSpecs(false);
     private static final Map<String, CategorySpec> JAPAN_SPECS = buildSpecs(true);
@@ -171,10 +172,6 @@ public final class SpotlightProfile {
             return false;
         }
 
-        if (CAT_TOILETS.equals(key)) {
-            return matchesToilets(tags);
-        }
-
         CategorySpec spec = getSpec(key, profile);
         if (spec == null) {
             return true;
@@ -191,81 +188,42 @@ public final class SpotlightProfile {
             return false;
         }
 
-        if (CAT_TRANSIT.equals(key) || LEGACY_BUS_STOP.equals(key)) {
-            if (isRailOnlyPlatformWithoutStationTag(tags)) {
-                return false;
-            }
-        }
-        if (LEGACY_STATION.equals(key)) {
-            String highway = val(tags, "highway");
-            String amenity = val(tags, "amenity");
-            String railway = val(tags, "railway");
-            if (("bus_stop".equals(highway) || "bus_station".equals(amenity)) && railway.isEmpty()) {
-                return false;
-            }
-        }
-        return true;
+        return !CAT_BUS_STOP.equals(key) || !isRailOnlyPlatformWithoutStationTag(tags);
     }
 
     /**
      * Additional strict filter applied to SQLite POI rows whose coarse {@code poi_categories}
-     * match might otherwise include eateries with {@code toilets=yes} or rail-only platforms.
+     * match might otherwise include rail-only platforms.
      */
-    public static boolean passesStrictCategoryCheck(
-            Map<String, String> tags,
-            String categoryKey,
-            String sqlCatName) {
-        String key = canonicalizeCategoryKey(categoryKey);
-        if (key == null) {
-            return true;
-        }
-        if (LEGACY_STATION.equals(key)) {
-            String highway = val(tags, "highway");
-            String amenity = val(tags, "amenity");
-            String railway = val(tags, "railway");
-            if (("bus_stop".equals(highway) || "bus_station".equals(amenity)) && railway.isEmpty()) {
-                return false;
-            }
-            return true;
-        }
-        if (CAT_TRANSIT.equals(key) || LEGACY_BUS_STOP.equals(key)) {
-            return !isRailOnlyPlatformWithoutStationTag(tags);
-        }
-        if (CAT_TOILETS.equals(key)) {
-            if (matchesToilets(tags)) {
-                return true;
-            }
-            String amenity = val(tags, "amenity");
-            if (!amenity.isEmpty()) {
-                return false;
-            }
-            String lowerCat = sqlCatName != null ? sqlCatName.toLowerCase(Locale.US) : "";
-            return lowerCat.contains("toilet");
-        }
-        return true;
+    public static boolean passesStrictCategoryCheck(Map<String, String> tags, String categoryKey) {
+        return !CAT_BUS_STOP.equals(canonicalizeCategoryKey(categoryKey))
+                || !isRailOnlyPlatformWithoutStationTag(tags);
     }
 
-    private static boolean matchesToilets(Map<String, String> tags) {
+    /** Whether the place is somewhere to eat or drink. */
+    public static boolean isEatery(Map<String, String> tags) {
         String amenity = val(tags, "amenity");
-        if ("toilets".equals(amenity)) {
-            return true;
-        }
-        if ("restaurant".equals(amenity) || "cafe".equals(amenity)
-                || "fast_food".equals(amenity) || "bar".equals(amenity) || "pub".equals(amenity)) {
-            return false;
-        }
-        if ("yes".equals(val(tags, "toilets"))) {
-            String highway = val(tags, "highway");
-            String tourism = val(tags, "tourism");
-            String leisure = val(tags, "leisure");
-            String railway = val(tags, "railway");
-            return "services".equals(highway)
-                    || "rest_area".equals(highway)
-                    || "information".equals(tourism)
-                    || "park".equals(leisure)
-                    || "station".equals(railway);
+        for (int i = 0; i < EATERIES.length; i++) {
+            if (EATERIES[i].equals(amenity)) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /** The {@code SearchScorer.KIND_} value for a place with these tags. */
+    public static int placeKind(Map<String, String> tags) {
+        if (matchesCategory(tags, CAT_STATION, PROFILE_GLOBAL)) {
+            return SearchScorer.KIND_STATION;
+        }
+        if (matchesCategory(tags, CAT_BUS_STOP, PROFILE_GLOBAL)) {
+            return SearchScorer.KIND_BUS_STOP;
+        }
+        String highway = val(tags, "highway");
+        if ("traffic_signals".equals(highway) || "motorway_junction".equals(highway)) {
+            return SearchScorer.KIND_JUNCTION;
+        }
+        return SearchScorer.KIND_OTHER;
     }
 
     private static boolean isRailOnlyPlatformWithoutStationTag(Map<String, String> tags) {
@@ -328,48 +286,33 @@ public final class SpotlightProfile {
         }
         map.put(CAT_FOOD_SUPPLIES, new CategorySpec(foodRules, dedupeStrings(foodTitles)));
 
-        // 2. Transit (unified transport need)
-        List<TagRule> transitRules = new ArrayList<TagRule>();
-        addRules(transitRules, "railway", new String[] { "station", "halt", "tram_stop" });
-        addRules(transitRules, "station", new String[] { "subway", "light_rail", "monorail" });
-        addRules(transitRules, "highway", new String[] { "bus_stop" });
-        addRules(transitRules, "amenity", new String[] { "bus_station", "ferry_terminal", "taxi" });
-        addRules(transitRules, "public_transport", new String[] { "station", "platform" });
-        addRules(transitRules, "aerialway", new String[] { "station" });
-        addRules(transitRules, "aeroway", new String[] { "aerodrome" });
-        List<String> transitTitles = new ArrayList<String>();
-        addStrings(transitTitles, new String[] {
-                "Stations", "Railway stations", "Subway", "Tram", "Light rail",
-                "Monorail", "Ferry terminals", "Bus stops", "Bus stations",
-                "Taxi", "Aerodromes", "Aerialway stations"
-        });
-        map.put(CAT_TRANSIT, new CategorySpec(transitRules, transitTitles));
-
-        // Legacy station & bus_stop aliases
+        // 2. Stations
         List<TagRule> stationRules = new ArrayList<TagRule>();
-        addRules(stationRules, "railway", new String[] { "station", "halt" });
-        addRules(stationRules, "station", new String[] { "subway" });
-        addRules(stationRules, "amenity", new String[] { "ferry_terminal" });
+        addRules(stationRules, "railway", new String[] { "station", "halt", "tram_stop" });
+        addRules(stationRules, "station", new String[] { "subway", "light_rail", "monorail" });
         List<String> stationTitles = new ArrayList<String>();
         addStrings(stationTitles, new String[] {
-                "Stations", "Railway stations", "Subway", "Tram", "Light rail", "Monorail", "Ferry terminals"
+                "Stations", "Railway stations", "Subway", "Tram", "Light rail", "Monorail"
         });
-        map.put(LEGACY_STATION, new CategorySpec(stationRules, stationTitles));
+        map.put(CAT_STATION, new CategorySpec(stationRules, stationTitles));
 
+        // 3. Bus stops
         List<TagRule> busRules = new ArrayList<TagRule>();
         addRules(busRules, "highway", new String[] { "bus_stop" });
         addRules(busRules, "amenity", new String[] { "bus_station" });
         addRules(busRules, "public_transport", new String[] { "platform" });
         List<String> busTitles = new ArrayList<String>();
         addStrings(busTitles, new String[] { "Bus stops", "Bus stations" });
-        map.put(LEGACY_BUS_STOP, new CategorySpec(busRules, busTitles));
+        map.put(CAT_BUS_STOP, new CategorySpec(busRules, busTitles));
 
-        // 3. Toilets
-        List<TagRule> toiletRules = new ArrayList<TagRule>();
-        addRules(toiletRules, "amenity", new String[] { "toilets" });
-        List<String> toiletTitles = new ArrayList<String>();
-        addStrings(toiletTitles, new String[] { "Public toilets", "Toilets" });
-        map.put(CAT_TOILETS, new CategorySpec(toiletRules, toiletTitles));
+        // Restaurants
+        List<TagRule> eatRules = new ArrayList<TagRule>();
+        addRules(eatRules, "amenity", EATERIES);
+        List<String> eatTitles = new ArrayList<String>();
+        addStrings(eatTitles, new String[] {
+                "Restaurants", "Fast food", "Cafes", "Pubs", "Bars", "Food courts", "Ice cream parlours"
+        });
+        map.put(CAT_EAT, new CategorySpec(eatRules, eatTitles));
 
         // 4. Emergency (Shelter / Water / Medical)
         List<TagRule> emergencyRules = new ArrayList<TagRule>();

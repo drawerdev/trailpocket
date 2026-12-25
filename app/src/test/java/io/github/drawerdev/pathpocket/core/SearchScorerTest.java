@@ -114,4 +114,137 @@ public class SearchScorerTest {
         assertEquals("near", ranked.get(1).getId());
         assertEquals("far", ranked.get(2).getId());
     }
+
+    private static SearchScorer.Candidate at(String id, String name, int kind, double north) {
+        return new SearchScorer.Candidate(
+                id, name, "", CENTER_LAT + north, CENTER_LON, false, "", 0, kind);
+    }
+
+    private static String ids(String query, SearchScorer.Candidate... candidates) {
+        StringBuilder sb = new StringBuilder();
+        for (SearchScorer.Candidate c : SearchScorer.rank(
+                query, CENTER_LAT, CENTER_LON, Arrays.asList(candidates), 10)) {
+            sb.append(c.getId()).append(' ');
+        }
+        return sb.toString().trim();
+    }
+
+    @Test
+    public void rank_stationWordFindsTheStationFirst() {
+        String okachimachi = "\u5fa1\u5f92\u753a";
+        SearchScorer.Candidate station = at("st", okachimachi, SearchScorer.KIND_STATION, 0.03);
+        SearchScorer.Candidate busExact = at("bus", okachimachi + "\u99c5\u524d", SearchScorer.KIND_BUS_STOP, 0.001);
+        SearchScorer.Candidate shop = at("shop", okachimachi, SearchScorer.KIND_OTHER, 0.001);
+
+        assertEquals("st bus", ids(okachimachi + "\u99c5", shop, busExact, station));
+        assertEquals("st", ids(okachimachi + "\u3048\u304d", busExact, station));
+        // The shortened word is only for stations.
+        assertEquals("", ids(okachimachi + "\u99c5", shop));
+    }
+
+    @Test
+    public void rank_englishAndBusStopWords() {
+        SearchScorer.Candidate station = at("st", "Ueno", SearchScorer.KIND_STATION, 0.02);
+        SearchScorer.Candidate bus = at("bus", "Ueno", SearchScorer.KIND_BUS_STOP, 0.01);
+        assertEquals("st", ids("Ueno station", bus, station));
+        assertEquals("bus", ids("ueno bus stop", bus, station));
+        assertEquals("bus", ids("ueno\u30d0\u30b9\u505c", bus, station));
+        assertEquals("bus", ids("ueno\u505c\u7559\u6240", bus, station));
+    }
+
+    @Test
+    public void rank_stationWordAloneMatchesByKindName() {
+        SearchScorer.Candidate near = new SearchScorer.Candidate(
+                "near", "A", "\u99c5", CENTER_LAT + 0.001, CENTER_LON, false);
+        SearchScorer.Candidate far = new SearchScorer.Candidate(
+                "far", "B", "\u99c5", CENTER_LAT + 0.01, CENTER_LON, false);
+        assertEquals("near far", ids("\u99c5", far, near));
+    }
+
+    @Test
+    public void rank_putsStationsFirstWithinATierAndRoadsLast() {
+        SearchScorer.Candidate shop = at("shop", "Ueno Books", SearchScorer.KIND_OTHER, 0.001);
+        SearchScorer.Candidate station = at("st", "Ueno Okachimachi", SearchScorer.KIND_STATION, 0.05);
+        SearchScorer.Candidate road = at("road", "Ueno", SearchScorer.KIND_ROAD, 0.0);
+        assertEquals("st shop road", ids("ueno", road, shop, station));
+    }
+
+    @Test
+    public void rank_mergesPointsOfOneStation() {
+        SearchScorer.Candidate jr = at("jr", "Ueno", SearchScorer.KIND_STATION, 0.001);
+        SearchScorer.Candidate metro = at("metro", "Ueno", SearchScorer.KIND_STATION, 0.003);
+        SearchScorer.Candidate elsewhere = at("other", "Ueno", SearchScorer.KIND_STATION, 0.05);
+        assertEquals("jr other", ids("ueno", metro, elsewhere, jr));
+    }
+
+    @Test
+    public void normalize_ignoresMarksAndSmallKe() {
+        assertEquals(SearchScorer.normalize("\u30bb\u30d6\u30f3\u30a4\u30ec\u30d6\u30f3"),
+                SearchScorer.normalize("\u30bb\u30d6\u30f3-\u30a4\u30ec\u30d6\u30f3"));
+        assertEquals("abcd", SearchScorer.normalize("A b\u30fbc\u2010d\u2019"));
+        assertEquals(SearchScorer.normalize("\u30b1\u5c71"), SearchScorer.normalize("\u30f6\u5c71"));
+        assertEquals("\u30b3\u30fc\u30d2\u30fc", SearchScorer.normalize("\u30b3\u30fc\u30d2\u30fc"));
+        assertEquals("-", SearchScorer.normalize("-"));
+    }
+
+    @Test
+    public void lookupWord_takesOffStopWords() {
+        assertEquals("\u5fa1\u5f92\u753a", SearchScorer.lookupWord("\u5fa1\u5f92\u753a\u99c5"));
+        assertEquals("Ueno", SearchScorer.lookupWord("Ueno Station"));
+        assertEquals("\u99c5", SearchScorer.lookupWord("\u99c5"));
+        assertEquals("Ueno", SearchScorer.lookupWord("Ueno"));
+    }
+
+    @Test
+    public void collector_boundsMatchesButKeepsExactOnes() {
+        SearchCollector collector = new SearchCollector(CENTER_LAT, CENTER_LON);
+        for (int i = 0; i < 600; i++) {
+            collector.add(at("n" + i, "x", SearchScorer.KIND_OTHER, i * 0.001), SearchScorer.TIER_CATEGORY);
+        }
+        assertEquals(SearchCollector.MAX_CATEGORY_MATCHES, collector.size());
+        for (SearchScorer.Candidate c : collector.items()) {
+            assertTrue(Integer.parseInt(c.getId().substring(1)) < SearchCollector.MAX_CATEGORY_MATCHES);
+        }
+        for (int i = 0; i < 600; i++) {
+            collector.add(at("e" + i, "x", SearchScorer.KIND_OTHER, 1.0), SearchScorer.TIER_EXACT);
+        }
+        assertEquals(600 + SearchCollector.MAX_CATEGORY_MATCHES, collector.size());
+    }
+
+    @Test
+    public void rank_kindWordListsNearestFirst() {
+        String toilet = "\u30c8\u30a4\u30ec";
+        SearchScorer.Candidate farExact = at("far", toilet, SearchScorer.KIND_OTHER, 0.33);
+        SearchScorer.Candidate near = new SearchScorer.Candidate("near", "\u516c\u8846" + toilet,
+                "\u516c\u8846" + toilet, CENTER_LAT + 0.002, CENTER_LON, false);
+        SearchScorer.Candidate road = at("road", toilet, SearchScorer.KIND_ROAD, 0.0);
+        SearchScorer.Candidate saved = new SearchScorer.Candidate(
+                "saved", toilet, "", CENTER_LAT + 0.1, CENTER_LON, true);
+        assertEquals("saved near far road", ids(toilet, road, farExact, near, saved));
+    }
+
+    @Test
+    public void rank_farExactNameCountsAsBeginningUnlessAStation() {
+        SearchScorer.Candidate farExact = at("far", "Ueno", SearchScorer.KIND_OTHER, 0.33);
+        SearchScorer.Candidate farStation = at("st", "Ueno", SearchScorer.KIND_STATION, 0.4);
+        SearchScorer.Candidate near = at("near", "Ueno Hall", SearchScorer.KIND_OTHER, 0.001);
+        assertEquals("st near far", ids("ueno", farExact, near, farStation));
+    }
+
+    @Test
+    public void rank_junctionsFollowPlacesInTheSameTier() {
+        SearchScorer.Candidate signal = at("sig", "Ueno", SearchScorer.KIND_JUNCTION, 0.001);
+        SearchScorer.Candidate shop = at("shop", "Ueno", SearchScorer.KIND_OTHER, 0.01);
+        SearchScorer.Candidate road = at("road", "Ueno", SearchScorer.KIND_ROAD, 0.0);
+        assertEquals("shop sig road", ids("ueno", signal, road, shop));
+    }
+
+    @Test
+    public void rank_mergesBusStopsAcrossTheRoadButNotWithStations() {
+        SearchScorer.Candidate a = at("a", "Ueno", SearchScorer.KIND_BUS_STOP, 0.001);
+        SearchScorer.Candidate b = at("b", "Ueno", SearchScorer.KIND_BUS_STOP, 0.0013);
+        SearchScorer.Candidate station = at("st", "Ueno", SearchScorer.KIND_STATION, 0.002);
+        assertEquals("st a", ids("ueno", b, a, station));
+    }
 }
+

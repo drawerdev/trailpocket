@@ -73,6 +73,7 @@ import io.github.drawerdev.pathpocket.core.Origin;
 import io.github.drawerdev.pathpocket.core.PlusCodeCodec;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
+import io.github.drawerdev.pathpocket.core.MapTapPolicy;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.core.UiButtonSize;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
@@ -349,6 +350,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                         if (isFinishing() || isDestroyed() || navSession.isNavActive()) {
                             return;
                         }
+                        if (isRouteShown()) {
+                            Toast.makeText(MainActivity.this, R.string.map_target_locked, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
                         final int seq = ++pinLookupSeq;
                         selectTarget(getString(R.string.dropped_pin_title), lat, lon, false, null, "");
                         mapController.resolveNearestLabelAsync(lat, lon, new MapCanvasController.OnNearestLabelListener() {
@@ -381,7 +386,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         return new MapCanvasController.OnMapTapListener() {
             @Override
             public void onSpotlightPinTapped(SearchScorer.Candidate candidate) {
-                if (isFinishing() || isDestroyed() || candidate == null || navSession.isNavActive()) {
+                if (isFinishing() || isDestroyed() || candidate == null || isRouteShown()) {
                     return;
                 }
                 selectTarget(
@@ -396,15 +401,20 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
 
             @Override
             public void onMapTapped(double lat, double lon, MapFileSearcher.TapMatch match) {
-                if (isFinishing() || isDestroyed() || match == null || match.name.isEmpty()
-                        || navSession.isNavActive()) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                MapTapPolicy.Action action = MapTapPolicy.onTap(
+                        isRouteShown(), navSession.hasSelection(), match != null && !match.name.isEmpty());
+                if (action == MapTapPolicy.Action.CLEAR) {
+                    clearAllTargetAndNav();
+                }
+                if (action != MapTapPolicy.Action.SELECT) {
                     return;
                 }
                 StringBuilder extra = new StringBuilder();
                 if (!match.category.isEmpty()) {
                     extra.append(match.category);
-                } else if (!match.isPoi) {
-                    extra.append(getString(R.string.map_tapped_road));
                 } else {
                     extra.append(getString(R.string.map_tapped_poi));
                 }
@@ -414,6 +424,12 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 selectTarget(match.name, match.lat, match.lon, false, null, extra.toString());
             }
         };
+    }
+
+    private boolean isRouteShown() {
+        GpxCodec.GpxRoute route = navSession.getPreviewRoute();
+        return MapTapPolicy.isRouteShown(navSession.isNavActive(), navSession.isRouteCalculating(),
+                route != null && route.getTrackPoints().size() >= 2, navSession.isPreviewDirectRoute());
     }
 
     private void bindViews() {
@@ -573,9 +589,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         });
 
         categoryChipBindings.clear();
+        bindChip(R.id.chip_eat, SpotlightProfile.CAT_EAT);
         bindChip(R.id.chip_food_supplies, SpotlightProfile.CAT_FOOD_SUPPLIES);
-        bindChip(R.id.chip_transit, SpotlightProfile.CAT_TRANSIT);
-        bindChip(R.id.chip_toilets, SpotlightProfile.CAT_TOILETS);
+        bindChip(R.id.chip_station, SpotlightProfile.CAT_STATION);
+        bindChip(R.id.chip_bus_stop, SpotlightProfile.CAT_BUS_STOP);
         bindChip(R.id.chip_emergency, SpotlightProfile.CAT_EMERGENCY);
         bindChip(R.id.chip_bookmarks, SpotlightProfile.CAT_BOOKMARKS);
 
@@ -915,7 +932,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         setSquareControl(btnMenu, uiButtonSize.searchButtonDp, dm);
         setSquareControl(btnClearSelection, uiButtonSize.searchButtonDp, dm);
         ((TextView) findViewById(R.id.txt_search_trigger)).setTextSize(uiButtonSize.searchTextSp);
-        int[] chips = { R.id.chip_food_supplies, R.id.chip_transit, R.id.chip_toilets,
+        int[] chips = { R.id.chip_eat, R.id.chip_food_supplies, R.id.chip_station, R.id.chip_bus_stop,
                 R.id.chip_emergency, R.id.chip_bookmarks };
         for (int id : chips) {
             TextView chip = (TextView) findViewById(id);
@@ -1351,11 +1368,14 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         if (SpotlightProfile.CAT_FOOD_SUPPLIES.equals(category) || "convenience".equals(category)) {
             return getString(R.string.chip_food_supplies);
         }
-        if (SpotlightProfile.CAT_TRANSIT.equals(category) || "station".equals(category) || "bus_stop".equals(category)) {
-            return getString(R.string.chip_transit);
+        if (SpotlightProfile.CAT_EAT.equals(category)) {
+            return getString(R.string.chip_eat);
         }
-        if (SpotlightProfile.CAT_TOILETS.equals(category)) {
-            return getString(R.string.chip_toilets);
+        if (SpotlightProfile.CAT_STATION.equals(category)) {
+            return getString(R.string.chip_station);
+        }
+        if (SpotlightProfile.CAT_BUS_STOP.equals(category)) {
+            return getString(R.string.chip_bus_stop);
         }
         if (SpotlightProfile.CAT_EMERGENCY.equals(category)) {
             return getString(R.string.chip_emergency);

@@ -349,19 +349,21 @@ public final class PoiDbReader {
                 deltas = new double[] { 0.05, 0.20, 0.50 };
             }
             int targetStopCount = hasQuery ? 10 : 25;
+            SearchScorer.Query prepared = new SearchScorer.Query(query);
+            String lookup = SearchScorer.lookupWord(query);
 
             Set<Long> seenIds = new HashSet<Long>();
             for (int stage = 0; stage < deltas.length; stage++) {
                 if (cancellationSignal != null && cancellationSignal.isCanceled()) {
                     return out;
                 }
-                if (stage > 0 && out.size() >= targetStopCount) {
+                if (stage > 0 && (hasQuery ? countMatches(prepared, out) : out.size()) >= targetStopCount) {
                     break;
                 }
                 double delta = deltas[stage];
                 runSqlStage(
                         db, table, hasCategories, categoryIds, latExpr, lonExpr, bboxClause, delta,
-                        query, categoryKey, profile, centerLat, centerLon, preferJapanese,
+                        lookup, categoryKey, profile, centerLat, centerLon, preferJapanese,
                         seenIds, out, cancellationSignal
                 );
                 if (!hasQuery && out.size() >= 15) {
@@ -380,6 +382,16 @@ public final class PoiDbReader {
             }
         }
         return out;
+    }
+
+    private static int countMatches(SearchScorer.Query query, List<SearchScorer.Candidate> found) {
+        int count = 0;
+        for (int i = 0; i < found.size(); i++) {
+            if (query.tier(found.get(i)) != SearchScorer.TIER_NO_MATCH) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static void runSqlStage(
@@ -499,7 +511,7 @@ public final class PoiDbReader {
                 double lon = cursor.getDouble(3);
                 String catName = cursor.getString(4);
                 Map<String, String> tags = OsmPoiFormatter.parseRawTagLines(data);
-                if (!passesStrictCategoryCheck(tags, categoryKey, catName)) {
+                if (!SpotlightProfile.passesStrictCategoryCheck(tags, categoryKey)) {
                     continue;
                 }
                 OsmPoiFormatter.PoiSummary summary = OsmPoiFormatter.formatSummary(
@@ -516,7 +528,8 @@ public final class PoiDbReader {
                             lon,
                             false,
                             summary.badges,
-                            summary.priorityBias
+                            summary.priorityBias,
+                            SpotlightProfile.placeKind(tags)
                     ));
                 }
             }
@@ -528,13 +541,6 @@ public final class PoiDbReader {
                 }
             }
         }
-    }
-
-    private static boolean passesStrictCategoryCheck(
-            Map<String, String> tags,
-            String categoryKey,
-            String sqlCatName) {
-        return SpotlightProfile.passesStrictCategoryCheck(tags, categoryKey, sqlCatName);
     }
 
     private static String findPoiDataTable(SQLiteDatabase db) {

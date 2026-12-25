@@ -18,8 +18,9 @@
     <string name="btn_lock_touch">Touch lock</string>
 
     <string name="chip_food_supplies">Food &amp; Supplies</string>
-    <string name="chip_transit">Transit</string>
-    <string name="chip_toilets">Toilets</string>
+    <string name="chip_eat">Restaurants</string>
+    <string name="chip_station">Stations</string>
+    <string name="chip_bus_stop">Bus stops</string>
     <string name="chip_emergency">Emergency</string>
     <string name="chip_bookmarks">Saved</string>
 
@@ -113,7 +114,6 @@
     <string name="notif_permission_denied">Notification permission denied; navigation continues without status notification.</string>
 
     <string name="title_search">Search Offline</string>
-    <string name="search_empty_poi">No .poi database loaded. You can still search saved pins or long-press the map.</string>
     <string name="search_no_results">No matching places found.</string>
 
     <string name="title_data_manager">Offline Maps &amp; Data</string>
@@ -241,7 +241,7 @@
     <string name="manual_replaced_by_gps">Back to the GPS position.</string>
     <string name="origin_manual">your location (set by hand)</string>
     <string name="distance_from_anchor">From anchor: %1$s</string>
-    <string name="map_tapped_road">Road / Way</string>
+    <string name="map_target_locked">To change the destination, close with × first</string>
     <string name="map_tapped_poi">Map Feature</string>
     <string name="near_landmark_fmt">Near %1$s</string>
     <string name="plus_code_fmt">Plus Code: %1$s</string>
@@ -273,6 +273,7 @@
     <string name="spotlight_searching_fmt">Searching %1$s… (within %3$s of %2$s)</string>
     <string name="spotlight_banner_scope_fmt">%1$s: %2$d (within %4$s of %3$s)</string>
     <string name="search_in_progress_scope">Searching nearby (2–10 km radius)…</string>
+    <string name="search_in_progress_all">Searching the whole map, nearest first…</string>
     <string name="search_results_scope_fmt">%1$d found (within %2$s of %3$s)</string>
     <string name="route_calc_btn_busy">Routing…</string>
 

@@ -3,7 +3,7 @@ TrailPocket is an offline map for walking and cycling, from Android 4.4 up. Put 
 <b>What it does</b>
 <ul>
 <li>Shows OpenStreetMap maps (Mapsforge .map files), in light, dark and e-ink colours.</li>
-<li>Searches inside the map file: stations, bus stops, shops, toilets, and evacuation, water and medical places. Also reads coordinates and Plus Codes.</li>
+<li>Searches inside the map file: stations, bus stops, restaurants, shops, and evacuation, water and medical places. Also reads coordinates and Plus Codes.</li>
 <li>Finds walking and cycling routes along the roads in the map (up to about 25 km in a straight line), with turn directions and voice. The separate BRouter app, if installed, handles longer ones.</li>
 <li>Records tracks and saves places as GPX.</li>
 <li>No GPS signal? Set "I am here" by hand on the map.</li>

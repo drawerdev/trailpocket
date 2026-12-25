@@ -64,6 +64,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
+import io.github.drawerdev.pathpocket.core.MapTapPolicy;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
@@ -694,7 +695,7 @@ public final class MapCanvasController {
 
         long mapSize = MercatorProjection.getMapSize((byte) Math.max(3, Math.min(20, zoom)), tileSize);
         double metersPerPx = MercatorProjection.calculateGroundResolution(lat, mapSize);
-        final double hitRadiusMeters = Math.max(14.0, Math.min(300.0, 24.0 * density * metersPerPx));
+        final double hitRadiusMeters = MapTapPolicy.hitRadiusMeters(density, metersPerPx);
 
         mapQueryExecutor.execute(new Runnable() {
             @Override
@@ -707,8 +708,8 @@ public final class MapCanvasController {
                     storeSnapshot = !destroyed ? dataStore : null;
                 }
                 MapFileSearcher.TapMatch match = (storeSnapshot != null)
-                        ? MapFileSearcher.inspectNearTap(
-                                storeSnapshot, tileSize, lat, lon, hitRadiusMeters, preferJa)
+                        ? MapFileSearcher.selectAtTap(
+                                storeSnapshot, tileSize, lat, lon, hitRadiusMeters, zoom, preferJa)
                         : null;
                 if (destroyed || seq != tapQuerySeq.get()) {
                     return;
@@ -925,7 +926,13 @@ public final class MapCanvasController {
         }
         org.mapsforge.core.graphics.Bitmap bmp = getOrCreatePinBitmap();
         bmp.incrementRefCount();
-        pinMarker = new Marker(pos, bmp, 0, -bmp.getHeight() / 2);
+        pinMarker = new Marker(pos, bmp, 0, -bmp.getHeight() / 2) {
+            @Override
+            public boolean onTap(LatLong tapLatLong, Point layerXY, Point tapXY) {
+                // A tap on the pin itself is not a tap on empty map: the selection stays.
+                return contains(layerXY, tapXY, mapView);
+            }
+        };
         pinMarker.setBillboard(true);
         layers.add(pinMarker);
         ensureOverlayOrder(layers);
@@ -1778,12 +1785,15 @@ public final class MapCanvasController {
         if ("food_supplies".equals(categoryKey) || "convenience".equals(categoryKey)) {
             bgColor = 0xFF0F9D58;
             label = "F";
-        } else if ("transit".equals(categoryKey) || "station".equals(categoryKey) || "bus_stop".equals(categoryKey)) {
+        } else if ("eat".equals(categoryKey)) {
+            bgColor = 0xFFE8710A;
+            label = "R";
+        } else if ("station".equals(categoryKey)) {
             bgColor = 0xFF1A73E8;
-            label = "T";
-        } else if ("toilets".equals(categoryKey)) {
-            bgColor = 0xFF455A64;
-            label = "WC";
+            label = "S";
+        } else if ("bus_stop".equals(categoryKey)) {
+            bgColor = 0xFF00796B;
+            label = "B";
         } else if ("emergency".equals(categoryKey)) {
             bgColor = 0xFFC62828;
             label = "+";
@@ -1821,7 +1831,7 @@ public final class MapCanvasController {
         txt.setColor(0xFFFFFFFF);
         txt.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         txt.setTextAlign(Paint.Align.CENTER);
-        txt.setTextSize((label.length() > 1 ? 8.5f : 11f) * scale);
+        txt.setTextSize(11f * scale);
         Paint.FontMetrics fm = txt.getFontMetrics();
         float baseline = cy - (fm.ascent + fm.descent) * 0.5f;
         c.drawText(label, cx, baseline, txt);

@@ -242,12 +242,12 @@ io.github.drawerdev.pathpocket
 
 古いスマホやビル街で GPS が途切れ・暴れた際、ユーザーが情報過多の地図や文字だけのリストを見て諦めてしまう問題を防ぐため、**「静かなベースマップ ＋ 街角で実際に目視できる5大目印 ＋ 地図上スポットライト表示 ＋ 手動照準アンカー」** を統合する。
 
-1. **5大目印カテゴリチップの明確な分離（駅とバス停の混同排除）**:
-   - **`[駅]`（`station`）**: 鉄道・地下鉄・モノレール駅（`railway=station|halt`）のみを抽出。都市部で数が多いバス停に鉄道駅が埋もれるのを防ぐ。
+1. **5大目印カテゴリチップの明確な分離（駅とバス停の混同排除）**（このほかに `[保存済み]`）:
+   - **`[飲食店]`（`eat`）**: `amenity=restaurant|fast_food|cafe|pub|bar|food_court|ice_cream`。名前の無い店は出さない。
+   - **`[食料・日用品]`（`food_supplies`）**: コンビニ、スーパー、個人商店、市場、道の駅など。
+   - **`[駅]`（`station`）**: `railway=station|halt|tram_stop`, `station=subway|light_rail|monorail` のみ。都市部で数が多いバス停に鉄道駅が埋もれるのを防ぐ。
    - **`[バス停]`（`bus_stop`）**: バス停・バスターミナル（`highway=bus_stop`, `amenity=bus_station`, `public_transport=platform`）を独立カテゴリとして分離。
-   - **`[コンビニ・スーパー]`（`convenience`）**: コンビニ（`shop=convenience`）およびスーパーマーケット（`shop=supermarket`）。街角の看板として最も視認しやすい目印。
-   - **`[トイレ]`（`toilets`）**: 公衆トイレ（`amenity=toilets`）を最優先表示。
-     - **名前無しデータの救出（必須）**: OSM 上の公園・街角トイレの大半は `name=` タグを持たないため、`name` が空の `amenity=toilets` を捨てず、自動で `「公衆トイレ」` / `"Public Toilet"`（＋車椅子対応 `[♿]` 等）の表示名を合成して救出する。また客専用の店舗（`toilets=yes` の飲食店等）が公衆トイレより上位を占領しないよう区別する。
+   - トイレはボタンにしない。「トイレ」の言葉で検索でき、名前の無い `amenity=toilets` は `「公衆トイレ」` の名前で出る。地図の上の印も残す。
    - **`[避難・水・病院]`（`emergency`：災害・非常時チップ）**:
      - 大規模災害・停電時には電車が止まりコンビニも閉店するため、防災用途として本当に機能するよう **小中学校・公園（指定避難場所の主要対象：`amenity=school`, `leisure=park`, `emergency=assembly_point`, `social_facility=shelter`）**、**水飲み場・給水点（`amenity=drinking_water`）**、**病院（`amenity=hospital`）** を一括抽出する（名前無しの水飲み場・避難点も自動命名で救出する）。
 

@@ -66,6 +66,20 @@
             android:orientation="horizontal">
 
             <Button
+                android:id="@+id/cat_eat"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginRight="4dp"
+                android:background="@drawable/bg_chip"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/chip_eat"
+                android:textColor="@color/pp_text_primary"
+                android:textSize="12sp" />
+
+            <Button
                 android:id="@+id/cat_food_supplies"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
@@ -80,7 +94,7 @@
                 android:textSize="12sp" />
 
             <Button
-                android:id="@+id/cat_transit"
+                android:id="@+id/cat_station"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:layout_marginRight="4dp"
@@ -89,12 +103,12 @@
                 android:minHeight="0dp"
                 android:paddingLeft="10dp"
                 android:paddingRight="10dp"
-                android:text="@string/chip_transit"
+                android:text="@string/chip_station"
                 android:textColor="@color/pp_text_primary"
                 android:textSize="12sp" />
 
             <Button
-                android:id="@+id/cat_toilets"
+                android:id="@+id/cat_bus_stop"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:layout_marginRight="4dp"
@@ -103,7 +117,7 @@
                 android:minHeight="0dp"
                 android:paddingLeft="10dp"
                 android:paddingRight="10dp"
-                android:text="@string/chip_toilets"
+                android:text="@string/chip_bus_stop"
                 android:textColor="@color/pp_text_primary"
                 android:textSize="12sp" />
 

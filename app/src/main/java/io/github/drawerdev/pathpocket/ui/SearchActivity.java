@@ -150,9 +150,10 @@ public class SearchActivity extends Activity {
             }
         });
 
+        bindCategoryButton(R.id.cat_eat, SpotlightProfile.CAT_EAT);
         bindCategoryButton(R.id.cat_food_supplies, SpotlightProfile.CAT_FOOD_SUPPLIES);
-        bindCategoryButton(R.id.cat_transit, SpotlightProfile.CAT_TRANSIT);
-        bindCategoryButton(R.id.cat_toilets, SpotlightProfile.CAT_TOILETS);
+        bindCategoryButton(R.id.cat_station, SpotlightProfile.CAT_STATION);
+        bindCategoryButton(R.id.cat_bus_stop, SpotlightProfile.CAT_BUS_STOP);
         bindCategoryButton(R.id.cat_emergency, SpotlightProfile.CAT_EMERGENCY);
         bindCategoryButton(R.id.cat_bookmarks, SpotlightProfile.CAT_BOOKMARKS);
         updateCategoryChipStyles();
@@ -230,6 +231,7 @@ public class SearchActivity extends Activity {
             public void onClick(View v) {
                 activeCategory = categoryKey.equals(activeCategory) ? null : categoryKey;
                 updateCategoryChipStyles();
+                showItems(new ArrayList<SearchScorer.Candidate>(), activeCategory);
                 triggerSearchNow();
             }
         });
@@ -264,7 +266,14 @@ public class SearchActivity extends Activity {
 
         progressSearch.setVisibility(View.VISIBLE);
         txtNotice.setVisibility(View.VISIBLE);
-        txtNotice.setText(R.string.search_in_progress_scope);
+        txtNotice.setText(q.trim().isEmpty() || SpotlightProfile.CAT_BOOKMARKS.equals(cat)
+                ? R.string.search_in_progress_scope
+                : R.string.search_in_progress_all);
+        if (!q.trim().isEmpty()) {
+            // Until results come in, keep only what still fits the new word.
+            showItems(SearchScorer.rank(q, centerLat, centerLon,
+                    new ArrayList<SearchScorer.Candidate>(items), items.size()), cat);
+        }
 
         searchExecutor.execute(new Runnable() {
             @Override
@@ -280,7 +289,24 @@ public class SearchActivity extends Activity {
                         centerLat,
                         centerLon,
                         50,
-                        signal
+                        signal,
+                        new SearchCoordinator.ProgressListener() {
+                            @Override
+                            public void onPartial(final List<SearchScorer.Candidate> partial) {
+                                if (partial.isEmpty()) {
+                                    return;
+                                }
+                                mainHandler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (seq != searchSeq || isFinishing() || isDestroyed()) {
+                                            return;
+                                        }
+                                        showItems(partial, cat);
+                                    }
+                                });
+                            }
+                        }
                 );
                 if (signal.isCanceled()) {
                     return;
@@ -292,18 +318,12 @@ public class SearchActivity extends Activity {
                             return;
                         }
                         progressSearch.setVisibility(View.GONE);
-                        items.clear();
-                        items.addAll(found);
-                        adapter.notifyDataSetChanged();
-
-                        btnShowOnMap.setVisibility(
-                                (cat != null && !items.isEmpty()) ? View.VISIBLE : View.GONE
-                        );
+                        showItems(found, cat);
 
                         if (items.isEmpty()) {
                             txtNotice.setVisibility(View.VISIBLE);
                             txtNotice.setText((!hasPoi && !SpotlightProfile.CAT_BOOKMARKS.equals(cat))
-                                    ? R.string.search_empty_poi
+                                    ? R.string.search_no_results
                                     : R.string.search_no_results_osm);
                         } else {
                             double maxDist = 0.0;
@@ -332,6 +352,14 @@ public class SearchActivity extends Activity {
                 });
             }
         });
+    }
+
+    /** Replaces the list in place, so that the scroll position holds while results come in. */
+    private void showItems(List<SearchScorer.Candidate> found, String cat) {
+        items.clear();
+        items.addAll(found);
+        adapter.notifyDataSetChanged();
+        btnShowOnMap.setVisibility((cat != null && !items.isEmpty()) ? View.VISIBLE : View.GONE);
     }
 
     private final class ResultAdapter extends BaseAdapter {

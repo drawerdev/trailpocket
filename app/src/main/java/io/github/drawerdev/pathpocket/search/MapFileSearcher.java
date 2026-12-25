@@ -4,6 +4,7 @@ package io.github.drawerdev.pathpocket.search;
 import android.content.Context;
 import android.os.CancellationSignal;
 
+import org.mapsforge.core.model.BoundingBox;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.core.model.Tag;
 import org.mapsforge.core.model.Tile;
@@ -24,9 +25,13 @@ import java.util.Map;
 import java.util.Set;
 
 import io.github.drawerdev.pathpocket.core.GeoMath;
+import io.github.drawerdev.pathpocket.core.MapTapPolicy;
 import io.github.drawerdev.pathpocket.core.OsmPoiFormatter;
+import io.github.drawerdev.pathpocket.core.SearchArea;
+import io.github.drawerdev.pathpocket.core.SearchCollector;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
+import io.github.drawerdev.pathpocket.core.TagSieve;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
 
@@ -37,6 +42,14 @@ import io.github.drawerdev.pathpocket.data.StorageLocator;
 public final class MapFileSearcher {
 
     private static final int DEFAULT_TILE_SIZE = 256;
+    private static final byte BASE_ZOOM = 14;
+    private static final byte BLOCK_ZOOM = 12;
+    /** Points with a high zoom-appear (toilets, stops, shops) are only returned at this zoom. */
+    private static final byte DETAIL_ZOOM = 17;
+    private static final int NEAR_RINGS = 2;
+    private static final int RINGS_PER_UPDATE = 3;
+    private static final int NEAR_AREA_RADIUS = 1;
+    private static final int AREA_TILE_RADIUS = 4;
 
     public static final class TapMatch {
         public final String name;
@@ -66,6 +79,101 @@ public final class MapFileSearcher {
     }
 
     private MapFileSearcher() {
+    }
+
+    /**
+     * What a single tap selects: a point drawn at this zoom, or else an area whose name label is
+     * under the finger. Lines such as roads, rivers and borders are never selected.
+     */
+    public static TapMatch selectAtTap(
+            MapDataStore store,
+            int tileSize,
+            double tapLat,
+            double tapLon,
+            double hitRadiusMeters,
+            int mapZoom,
+            boolean preferJapanese) {
+        if (store == null || hitRadiusMeters <= 0.0) {
+            return null;
+        }
+        int safeTileSize = tileSize > 0 ? tileSize : DEFAULT_TILE_SIZE;
+        byte zoom = MapTapPolicy.queryZoom(mapZoom);
+        double latPad = hitRadiusMeters / 111000.0;
+        double lonPad = hitRadiusMeters / Math.max(10000.0, 111000.0 * Math.cos(Math.toRadians(tapLat)));
+        Tile ul = new Tile(tileX(tapLon - lonPad, zoom), tileY(tapLat + latPad, zoom), zoom, safeTileSize);
+        Tile lr = new Tile(tileX(tapLon + lonPad, zoom), tileY(tapLat - latPad, zoom), zoom, safeTileSize);
+
+        TapMatch best = null;
+        try {
+            MapReadResult res = store.readPoiData(ul, lr);
+            for (int i = 0; res != null && res.pois != null && i < res.pois.size(); i++) {
+                PointOfInterest poi = res.pois.get(i);
+                if (poi == null || poi.position == null) {
+                    continue;
+                }
+                double d = GeoMath.haversineMeters(
+                        tapLat, tapLon, poi.position.latitude, poi.position.longitude);
+                if (d <= hitRadiusMeters && (best == null || d < best.distanceMeters)) {
+                    OsmPoiFormatter.PoiSummary summary = OsmPoiFormatter.formatSummary(
+                            toTagMap(poi.tags), null, "", preferJapanese);
+                    if (!summary.displayName.isEmpty()) {
+                        best = new TapMatch(summary.displayName, summary.localizedCategory,
+                                summary.badges, poi.position.latitude, poi.position.longitude, d, true);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (best != null) {
+            return best;
+        }
+        try {
+            MapReadResult res = store.readNamedItems(ul, lr);
+            for (int i = 0; res != null && res.ways != null && i < res.ways.size(); i++) {
+                Way way = res.ways.get(i);
+                if (way == null || way.latLongs == null) {
+                    continue;
+                }
+                Map<String, String> tags = toTagMap(way.tags);
+                if (!MapTapPolicy.isArea(tags, isClosed(way))) {
+                    continue;
+                }
+                LatLong label = way.labelPosition != null ? way.labelPosition : outerCenter(way);
+                double d = GeoMath.haversineMeters(tapLat, tapLon, label.latitude, label.longitude);
+                if (d <= hitRadiusMeters && (best == null || d < best.distanceMeters)) {
+                    OsmPoiFormatter.PoiSummary summary = OsmPoiFormatter.formatSummary(
+                            tags, null, "", preferJapanese);
+                    if (!summary.displayName.isEmpty() && !summary.synthesizedName) {
+                        best = new TapMatch(summary.displayName, summary.localizedCategory,
+                                summary.badges, label.latitude, label.longitude, d, true);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return best;
+    }
+
+    private static boolean isClosed(Way way) {
+        LatLong[][] rings = way.latLongs;
+        return rings.length > 0 && rings[0] != null && rings[0].length > 3
+                && rings[0][0].equals(rings[0][rings[0].length - 1]);
+    }
+
+    /** Where the map draws the name of an area that has no stored label position. */
+    private static LatLong outerCenter(Way way) {
+        LatLong[] ring = way.latLongs[0];
+        double minLat = ring[0].latitude;
+        double maxLat = minLat;
+        double minLon = ring[0].longitude;
+        double maxLon = minLon;
+        for (int i = 1; i < ring.length; i++) {
+            minLat = Math.min(minLat, ring[i].latitude);
+            maxLat = Math.max(maxLat, ring[i].latitude);
+            minLon = Math.min(minLon, ring[i].longitude);
+            maxLon = Math.max(maxLon, ring[i].longitude);
+        }
+        return new LatLong((minLat + maxLat) / 2.0, (minLon + maxLon) / 2.0);
     }
 
     public static TapMatch inspectNearTap(
@@ -212,10 +320,7 @@ public final class MapFileSearcher {
         return bestWay;
     }
 
-    private static int maxTileRadiusForTier(boolean hasQuery, int radiusTier) {
-        if (hasQuery) {
-            return 4;
-        }
+    private static int maxTileRadiusForTier(int radiusTier) {
         if (radiusTier == 0) {
             return 3;
         }
@@ -229,7 +334,7 @@ public final class MapFileSearcher {
     }
 
     public static double computeSearchRadiusMeters(double centerLat, int radiusTier) {
-        int maxRad = maxTileRadiusForTier(false, radiusTier);
+        int maxRad = maxTileRadiusForTier(radiusTier);
         double cosLat = Math.max(0.2, Math.cos(Math.toRadians(centerLat)));
         double tileWidthMeters = (40075016.686 * cosLat) / (1 << 14);
         return (maxRad + 0.5) * tileWidthMeters;
@@ -255,15 +360,17 @@ public final class MapFileSearcher {
             int limit,
             int radiusTier,
             CancellationSignal cancellationSignal) {
+        if (query != null && !query.trim().isEmpty()) {
+            return searchByWord(context, query.trim(), categoryKey, centerLat, centerLon, limit,
+                    cancellationSignal, null);
+        }
         List<File> mapFiles = StorageLocator.listFilesWithExtension(context, StorageLocator.DIR_MAPS, ".map");
         if (mapFiles.isEmpty()) {
             return new ArrayList<SearchScorer.Candidate>();
         }
 
         boolean preferJapanese = "ja".equals(Locale.getDefault().getLanguage());
-        String trimmedQuery = query == null ? "" : query.trim();
         String catKey = (categoryKey != null && !categoryKey.trim().isEmpty()) ? categoryKey.trim() : null;
-        boolean hasQuery = !trimmedQuery.isEmpty();
         String profile = SpotlightProfile.resolveEffectiveProfile(
                 AppPrefs.getSpotlightProfile(context), centerLat, centerLon, preferJapanese);
 
@@ -274,8 +381,8 @@ public final class MapFileSearcher {
         int centerTileX = clampTile(MercatorProjection.longitudeToTileX(centerLon, zoom), maxTile);
         int centerTileY = clampTile(MercatorProjection.latitudeToTileY(centerLat, zoom), maxTile);
 
-        int maxRad = maxTileRadiusForTier(hasQuery, radiusTier);
-        int stopThreshold = hasQuery ? Math.max(limit, 30) : Math.max(limit, 15);
+        int maxRad = maxTileRadiusForTier(radiusTier);
+        int stopThreshold = Math.max(limit, 15);
         for (int fIdx = 0; fIdx < mapFiles.size(); fIdx++) {
             if (cancellationSignal != null && cancellationSignal.isCanceled()) {
                 return new ArrayList<SearchScorer.Candidate>();
@@ -303,17 +410,17 @@ public final class MapFileSearcher {
                             if (!mapFile.supportsTile(tile)) {
                                 continue;
                             }
-                            if (!hasQuery) {
-                                MapReadResult poiOnly = mapFile.readPoiData(tile);
-                                collectPois(poiOnly, catKey, profile, preferJapanese, dedupe, raw, cancellationSignal);
-                            }
+                            // With a category the points are read in detail; the unfiltered
+                            // nearby list keeps to what the base zoom returns.
+                            MapReadResult poiOnly = catKey != null
+                                    ? mapFile.readPoiData(detailCorner(tx, ty, false), detailCorner(tx, ty, true))
+                                    : mapFile.readPoiData(tile);
+                            collectPois(poiOnly, catKey, profile, preferJapanese, dedupe, raw, cancellationSignal);
                             if (cancellationSignal != null && cancellationSignal.isCanceled()) {
                                 return new ArrayList<SearchScorer.Candidate>();
                             }
-                            if (hasQuery || !SpotlightProfile.CAT_TOILETS.equals(catKey)) {
-                                MapReadResult named = mapFile.readNamedItems(tile);
-                                collectPois(named, catKey, profile, preferJapanese, dedupe, raw, cancellationSignal);
-                            }
+                            MapReadResult named = mapFile.readNamedItems(tile);
+                            collectPois(named, catKey, profile, preferJapanese, dedupe, raw, cancellationSignal);
                         }
                     }
                     if (rad >= 1 && raw.size() >= stopThreshold) {
@@ -330,7 +437,211 @@ public final class MapFileSearcher {
                 }
             }
         }
-        return SearchScorer.rank(trimmedQuery, centerLat, centerLon, raw, limit);
+        return SearchScorer.rank("", centerLat, centerLon, raw, limit);
+    }
+
+    /** The first or last zoom 17 tile inside a zoom 14 tile. */
+    private static Tile detailCorner(int tx, int ty, boolean last) {
+        int shift = DETAIL_ZOOM - BASE_ZOOM;
+        int add = last ? (1 << shift) - 1 : 0;
+        return new Tile((tx << shift) + add, (ty << shift) + add, DETAIL_ZOOM, DEFAULT_TILE_SIZE);
+    }
+
+    /** State of one word search. */
+    private static final class WordSearch {
+        String query;
+        String catKey;
+        String profile;
+        boolean preferJapanese;
+        double centerLat;
+        double centerLon;
+        int limit;
+        CancellationSignal signal;
+        SearchCoordinator.ProgressListener listener;
+        SearchScorer.Query prepared;
+        TagSieve sieve;
+        int areaMatches;
+        SearchCollector collector;
+        final Set<String> dedupe = new HashSet<String>();
+        int nextId;
+        int published;
+
+        boolean canceled() {
+            return signal != null && signal.isCanceled();
+        }
+
+        List<SearchScorer.Candidate> ranked() {
+            return SearchScorer.rank(query, centerLat, centerLon, collector.items(), limit);
+        }
+
+        void publish() {
+            if (listener != null && !canceled() && collector.size() > published) {
+                published = collector.size();
+                listener.onPartial(ranked());
+            }
+        }
+
+        /** Keeps the place if it matches; returns whether it did and is not a road. */
+        boolean offer(List<Tag> rawTags, LatLong at, boolean way) {
+            if (!sieve.passes(rawTags)) {
+                return false;
+            }
+            Map<String, String> tags = toTagMap(rawTags);
+            boolean road = way && MapTapPolicy.isRoad(tags);
+            if (catKey != null && !OsmPoiFormatter.matchesCategory(tags, catKey, profile)) {
+                return false;
+            }
+            OsmPoiFormatter.PoiSummary summary = OsmPoiFormatter.formatSummary(
+                    tags, catKey, "", preferJapanese);
+            if (summary.displayName.isEmpty()) {
+                return false;
+            }
+            SearchScorer.Candidate candidate = new SearchScorer.Candidate(
+                    "map_" + (nextId++), summary.displayName, summary.localizedCategory,
+                    at.latitude, at.longitude, false, summary.badges, summary.priorityBias,
+                    road ? SearchScorer.KIND_ROAD : SpotlightProfile.placeKind(tags));
+            int tier = prepared.tier(candidate);
+            if (tier == SearchScorer.TIER_NO_MATCH || !dedupe.add(dedupeKey(summary, at.latitude, at.longitude))) {
+                return false;
+            }
+            collector.add(candidate, tier);
+            return !road;
+        }
+    }
+
+    /**
+     * Searches the map files for a word: nearby points first, then the closest areas and roads,
+     * then points out to {@link SearchArea#MAX_RADIUS_METERS}, then areas a little farther. {@code listener} may be {@code null}.
+     */
+    static List<SearchScorer.Candidate> searchByWord(
+            Context context,
+            String query,
+            String categoryKey,
+            double centerLat,
+            double centerLon,
+            int limit,
+            CancellationSignal cancellationSignal,
+            SearchCoordinator.ProgressListener listener) {
+        WordSearch search = new WordSearch();
+        search.query = query;
+        search.catKey = (categoryKey != null && !categoryKey.trim().isEmpty()) ? categoryKey.trim() : null;
+        search.preferJapanese = "ja".equals(Locale.getDefault().getLanguage());
+        search.profile = SpotlightProfile.resolveEffectiveProfile(
+                AppPrefs.getSpotlightProfile(context), centerLat, centerLon, search.preferJapanese);
+        search.centerLat = centerLat;
+        search.centerLon = centerLon;
+        search.limit = limit;
+        search.signal = cancellationSignal;
+        search.listener = listener;
+        search.prepared = new SearchScorer.Query(query);
+        search.collector = new SearchCollector(centerLat, centerLon);
+        search.sieve = new TagSieve(query, search.catKey, search.preferJapanese);
+
+        List<MapFile> maps = new ArrayList<MapFile>();
+        try {
+            List<File> files = StorageLocator.listFilesWithExtension(context, StorageLocator.DIR_MAPS, ".map");
+            for (int i = 0; i < files.size(); i++) {
+                try {
+                    maps.add(new MapFile(files.get(i)));
+                } catch (Throwable ignored) {
+                }
+            }
+            int maxRing = SearchArea.maxRing(centerLat);
+            for (int ring = 0; ring <= NEAR_RINGS; ring++) {
+                readPointRing(search, maps, ring);
+                search.publish();
+            }
+            readAreas(search, maps, 0, NEAR_AREA_RADIUS);
+            search.publish();
+            for (int ring = NEAR_RINGS + 1; ring <= maxRing && !search.canceled(); ring++) {
+                readPointRing(search, maps, ring);
+                if ((ring - NEAR_RINGS) % RINGS_PER_UPDATE == 0) {
+                    search.publish();
+                }
+            }
+            search.publish();
+            readAreas(search, maps, NEAR_AREA_RADIUS + 1, AREA_TILE_RADIUS);
+        } finally {
+            for (int i = 0; i < maps.size(); i++) {
+                try {
+                    maps.get(i).close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return search.canceled() ? new ArrayList<SearchScorer.Candidate>() : search.ranked();
+    }
+
+    private static void readPointRing(WordSearch search, List<MapFile> maps, int ring) {
+        for (int m = 0; m < maps.size(); m++) {
+            try {
+                MapFile map = maps.get(m);
+                BoundingBox box = map.boundingBox();
+                List<int[]> blocks = SearchArea.ringBlocks(
+                        tileX(search.centerLon, BLOCK_ZOOM), tileY(search.centerLat, BLOCK_ZOOM), ring,
+                        tileX(box.minLongitude, BLOCK_ZOOM), tileX(box.maxLongitude, BLOCK_ZOOM),
+                        tileY(box.maxLatitude, BLOCK_ZOOM), tileY(box.minLatitude, BLOCK_ZOOM));
+                for (int b = 0; b < blocks.size(); b++) {
+                    if (search.canceled()) {
+                        return;
+                    }
+                    int[] t = SearchArea.detailTiles(blocks.get(b)[0], blocks.get(b)[1]);
+                    MapReadResult res = map.readPoiData(
+                            new Tile(t[0], t[1], DETAIL_ZOOM, DEFAULT_TILE_SIZE),
+                            new Tile(t[2], t[3], DETAIL_ZOOM, DEFAULT_TILE_SIZE));
+                    for (int i = 0; res != null && res.pois != null && i < res.pois.size(); i++) {
+                        PointOfInterest poi = res.pois.get(i);
+                        if (poi != null && poi.position != null) {
+                            search.offer(poi.tags, poi.position, false);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Areas and roads are slow to read, so only the nearby tiles. Beyond the first ones, only
+     * until enough have matched.
+     */
+    private static void readAreas(WordSearch search, List<MapFile> maps, int fromRad, int toRad) {
+        int maxTile = Tile.getMaxTileNumber(BASE_ZOOM);
+        int centerX = tileX(search.centerLon, BASE_ZOOM);
+        int centerY = tileY(search.centerLat, BASE_ZOOM);
+        for (int rad = fromRad; rad <= toRad && (rad < 2 || search.areaMatches < search.limit); rad++) {
+            List<int[]> tiles = SearchArea.ringBlocks(centerX, centerY, rad, 0, maxTile, 0, maxTile);
+            for (int m = 0; m < maps.size(); m++) {
+                try {
+                    MapFile map = maps.get(m);
+                    for (int i = 0; i < tiles.size(); i++) {
+                        if (search.canceled()) {
+                            return;
+                        }
+                        Tile tile = new Tile(tiles.get(i)[0], tiles.get(i)[1], BASE_ZOOM, DEFAULT_TILE_SIZE);
+                        if (!map.supportsTile(tile)) {
+                            continue;
+                        }
+                        MapReadResult res = map.readNamedItems(tile);
+                        for (int w = 0; res != null && res.ways != null && w < res.ways.size(); w++) {
+                            Way way = res.ways.get(w);
+                            if (way == null || way.latLongs == null) {
+                                continue;
+                            }
+                            LatLong anchor = way.labelPosition != null ? way.labelPosition : firstWayPoint(way);
+                            if (anchor != null && search.offer(way.tags, anchor, true)) {
+                                search.areaMatches++;
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    private static String dedupeKey(OsmPoiFormatter.PoiSummary summary, double lat, double lon) {
+        return summary.displayName + "@" + Math.round(lat * 1e4) + "," + Math.round(lon * 1e4);
     }
 
     private static void collectPois(
@@ -367,6 +678,7 @@ public final class MapFileSearcher {
                         dedupe,
                         "map_p_",
                         summary,
+                        SpotlightProfile.placeKind(tags),
                         poi.position.latitude,
                         poi.position.longitude
                 );
@@ -399,6 +711,7 @@ public final class MapFileSearcher {
                         dedupe,
                         "map_w_",
                         summary,
+                        SpotlightProfile.placeKind(tags),
                         anchor.latitude,
                         anchor.longitude
                 );
@@ -411,10 +724,10 @@ public final class MapFileSearcher {
             Set<String> dedupe,
             String idPrefix,
             OsmPoiFormatter.PoiSummary summary,
+            int kind,
             double lat,
             double lon) {
-        String key = summary.displayName + "@" + Math.round(lat * 1e4) + "," + Math.round(lon * 1e4);
-        if (!dedupe.add(key)) {
+        if (!dedupe.add(dedupeKey(summary, lat, lon))) {
             return;
         }
         out.add(new SearchScorer.Candidate(
@@ -425,7 +738,8 @@ public final class MapFileSearcher {
                 lon,
                 false,
                 summary.badges,
-                summary.priorityBias
+                summary.priorityBias,
+                kind
         ));
     }
 
@@ -490,6 +804,16 @@ public final class MapFileSearcher {
             return way.latLongs[0][0];
         }
         return null;
+    }
+
+    private static int tileX(double lon, byte zoom) {
+        return clampTile(MercatorProjection.longitudeToTileX(
+                Math.max(-180.0, Math.min(180.0, lon)), zoom), Tile.getMaxTileNumber(zoom));
+    }
+
+    private static int tileY(double lat, byte zoom) {
+        return clampTile(MercatorProjection.latitudeToTileY(
+                Math.max(-85.0, Math.min(85.0, lat)), zoom), Tile.getMaxTileNumber(zoom));
     }
 
     private static int clampTile(int tile, int maxTile) {

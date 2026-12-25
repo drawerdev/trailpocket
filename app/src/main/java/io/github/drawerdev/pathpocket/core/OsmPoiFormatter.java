@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.drawerdev.pathpocket.core;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Pure Java formatter for OpenStreetMap POI/Way tags: localized display naming,
@@ -87,6 +90,14 @@ public final class OsmPoiFormatter {
         putLabel(m, "services=michinoeki", "\u9053\u306e\u99c5", "Roadside Station");
         putLabel(m, "highway=services", "\u30b5\u30fc\u30d3\u30b9\u30a8\u30ea\u30a2\u30fb\u9053\u306e\u99c5", "Service Area");
         putLabel(m, "highway=rest_area", "\u4f11\u61a9\u6240\u30fbPA", "Rest Area");
+        // Eating and drinking
+        putLabel(m, "amenity=restaurant", "\u98f2\u98df\u5e97", "Restaurant");
+        putLabel(m, "amenity=fast_food", "\u30d5\u30a1\u30b9\u30c8\u30d5\u30fc\u30c9", "Fast Food");
+        putLabel(m, "amenity=cafe", "\u30ab\u30d5\u30a7", "Cafe");
+        putLabel(m, "amenity=pub", "\u30d1\u30d6\uff0f\u5c45\u9152\u5c4b", "Pub");
+        putLabel(m, "amenity=bar", "\u30d0\u30fc", "Bar");
+        putLabel(m, "amenity=food_court", "\u30d5\u30fc\u30c9\u30b3\u30fc\u30c8", "Food Court");
+        putLabel(m, "amenity=ice_cream", "\u30a2\u30a4\u30b9\u30af\u30ea\u30fc\u30e0\u5e97", "Ice Cream");
         // Toilets
         putLabel(m, "amenity=toilets", "\u516c\u8846\u30c8\u30a4\u30ec", "Public Toilet");
         // Emergency (Shelter, Water, Medical)
@@ -110,7 +121,49 @@ public final class OsmPoiFormatter {
         putLabel(m, "amenity=school", "\u5b66\u6821", "School");
         putLabel(m, "leisure=park", "\u516c\u5712", "Park");
         putLabel(m, "amenity=bicycle_parking", "\u99d0\u8f2a\u5834", "Bicycle Parking");
+        // Kinds that only name places which have a name of their own.
+        putNamedOnly(m, "highway=traffic_signals", "\u4fe1\u53f7\u30fb\u4ea4\u5dee\u70b9", "Intersection");
+        putNamedOnly(m, "highway=motorway_junction", "\u9ad8\u901f\u306e\u51fa\u5165\u53e3", "Motorway Junction");
+        putNamedOnly(m, "tourism=information", "\u6848\u5185\u6240\u30fb\u6848\u5185\u56f3", "Information");
+        putNamedOnly(m, "tourism=hotel", "\u30db\u30c6\u30eb", "Hotel");
+        putNamedOnly(m, "tourism=attraction", "\u89b3\u5149\u540d\u6240", "Attraction");
+        putNamedOnly(m, "tourism=museum", "\u535a\u7269\u9928\u30fb\u7f8e\u8853\u9928", "Museum");
+        putNamedOnly(m, "amenity=place_of_worship", "\u5bfa\u793e\u30fb\u6559\u4f1a", "Place of Worship");
+        putNamedOnly(m, "amenity=bank", "\u9280\u884c", "Bank");
+        putNamedOnly(m, "amenity=post_office", "\u90f5\u4fbf\u5c40", "Post Office");
+        putNamedOnly(m, "amenity=library", "\u56f3\u66f8\u9928", "Library");
+        putNamedOnly(m, "amenity=university", "\u5927\u5b66", "University");
+        putNamedOnly(m, "amenity=parking", "\u99d0\u8eca\u5834", "Parking");
+        putNamedOnly(m, "amenity=bicycle_rental", "\u30b7\u30a7\u30a2\u30b5\u30a4\u30af\u30eb", "Bicycle Rental");
+        putNamedOnly(m, "amenity=fuel", "\u30ac\u30bd\u30ea\u30f3\u30b9\u30bf\u30f3\u30c9", "Gas Station");
+        putNamedOnly(m, "amenity=kindergarten", "\u5e7c\u7a1a\u5712", "Kindergarten");
         return m;
+    }
+
+    private static void putNamedOnly(Map<String, String[]> m, String kv, String ja, String en) {
+        m.put(kv, new String[] { ja, en, "named" });
+    }
+
+    /**
+     * The {@code key=value} tags whose Japanese or English label contains the normalized word, as
+     * key to values.
+     */
+    static Map<String, Set<String>> labelledTags(String word) {
+        Map<String, Set<String>> found = new HashMap<String, Set<String>>();
+        for (Map.Entry<String, String[]> label : TAG_LABELS.entrySet()) {
+            if (SearchScorer.normalize(label.getValue()[0]).contains(word)
+                    || SearchScorer.normalize(label.getValue()[1]).contains(word)) {
+                int eq = label.getKey().indexOf('=');
+                String key = label.getKey().substring(0, eq);
+                Set<String> values = found.get(key);
+                if (values == null) {
+                    values = new HashSet<String>();
+                    found.put(key, values);
+                }
+                values.add(label.getKey().substring(eq + 1));
+            }
+        }
+        return found;
     }
 
     private static void putLabel(Map<String, String[]> m, String kv, String ja, String en) {
@@ -181,12 +234,13 @@ public final class OsmPoiFormatter {
 
         boolean synthesized = false;
         String finalName = explicitName;
-        if (finalName.isEmpty()) {
+        // A nameless restaurant or cafe says nothing on a list, so it is left out.
+        if (finalName.isEmpty() && !SpotlightProfile.isEatery(tags)) {
             String rescued = synthesizeFallbackName(tags, categoryKey, fallbackCategoryTitle, preferJapanese);
             if (!rescued.isEmpty()) {
                 synthesized = true;
                 StringBuilder sb = new StringBuilder(rescued);
-                if ("toilets".equals(amenity) || "toilets".equals(categoryKey)) {
+                if ("toilets".equals(amenity)) {
                     String wheelchair = firstVal(tags, "toilets:wheelchair", "wheelchair");
                     if ("yes".equals(wheelchair) || "designated".equals(wheelchair)) {
                         sb.append(" [").append("\u267f").append(']');
@@ -226,20 +280,6 @@ public final class OsmPoiFormatter {
             finalName = "";
         }
 
-        // For toilets query, reject non-public eateries/shops tagged only with toilets=yes,
-        // while allowing civic public facilities (station, services/rest_area, information, park) with toilets=yes.
-        if (SpotlightProfile.CAT_TOILETS.equals(categoryKey) && !"toilets".equals(amenity)) {
-            String tourism = val(tags, "tourism");
-            boolean isCivicToilets = "yes".equals(val(tags, "toilets"))
-                    && ("station".equals(railway) || "halt".equals(railway)
-                    || "services".equals(highway) || "rest_area".equals(highway)
-                    || "information".equals(tourism) || "park".equals(leisure)
-                    || "community_centre".equals(amenity) || "townhall".equals(amenity));
-            if (!isCivicToilets) {
-                finalName = "";
-            }
-        }
-
         return new PoiSummary(finalName, badges, locCategory, bias, synthesized);
     }
 
@@ -277,10 +317,11 @@ public final class OsmPoiFormatter {
     private static final String[] LABEL_LOOKUP_KEYS = {
             "emergency", "social_facility", "amenity", "man_made",
             "services", "shop", "railway", "station", "highway",
-            "public_transport", "aerialway", "aeroway", "leisure"
+            "public_transport", "aerialway", "aeroway", "leisure", "tourism"
     };
 
-    private static String lookupTagLabel(Map<String, String> tags, boolean preferJapanese) {
+    /** With {@code nameless}, skips the kinds that do not stand in for a missing name. */
+    private static String lookupTagLabel(Map<String, String> tags, boolean preferJapanese, boolean nameless) {
         if (tags == null || tags.isEmpty()) {
             return "";
         }
@@ -296,7 +337,7 @@ public final class OsmPoiFormatter {
             String v = val(tags, k);
             if (!v.isEmpty()) {
                 String[] pair = TAG_LABELS.get(k + "=" + v);
-                if (pair != null) {
+                if (pair != null && !(nameless && pair.length > 2)) {
                     return pair[preferJapanese ? 0 : 1];
                 }
             }
@@ -313,7 +354,7 @@ public final class OsmPoiFormatter {
             String categoryKey,
             String fallbackCategoryTitle,
             boolean preferJapanese) {
-        String labeled = lookupTagLabel(tags, preferJapanese);
+        String labeled = lookupTagLabel(tags, preferJapanese, true);
         if (!labeled.isEmpty()) {
             return labeled;
         }
@@ -321,7 +362,7 @@ public final class OsmPoiFormatter {
                 ? fallbackCategoryTitle.toLowerCase(Locale.US)
                 : "";
 
-        if (SpotlightProfile.CAT_TOILETS.equals(categoryKey) || fallbackLower.contains("toilet")) {
+        if (fallbackLower.contains("toilet")) {
             return preferJapanese ? "\u516c\u8846\u30c8\u30a4\u30ec" : "Public Toilet";
         }
         if (fallbackLower.contains("drinking water")) {
@@ -357,7 +398,7 @@ public final class OsmPoiFormatter {
         if (fallbackLower.contains("bicycle")) {
             return preferJapanese ? "\u99d0\u8f2a\u5834" : "Bicycle Parking";
         }
-        if ("station".equals(categoryKey) || SpotlightProfile.CAT_TRANSIT.equals(categoryKey)) {
+        if (SpotlightProfile.CAT_STATION.equals(categoryKey)) {
             return preferJapanese ? "\u99c5\u30fb\u4e57\u308a\u5834" : "Transit Stop";
         }
         return "";
@@ -433,7 +474,7 @@ public final class OsmPoiFormatter {
             Map<String, String> tags,
             String fallbackTitle,
             boolean preferJapanese) {
-        String labeled = lookupTagLabel(tags, preferJapanese);
+        String labeled = lookupTagLabel(tags, preferJapanese, false);
         if (!labeled.isEmpty()) {
             return labeled;
         }
@@ -447,7 +488,7 @@ public final class OsmPoiFormatter {
             return shop;
         }
         if (!highway.isEmpty()) {
-            return highway;
+            return preferJapanese ? "\u9053\u8def" : "Road";
         }
         return fallbackTitle != null ? fallbackTitle : "";
     }
@@ -482,22 +523,15 @@ public final class OsmPoiFormatter {
                 return 1;
             }
         }
-        if (SpotlightProfile.CAT_TRANSIT.equals(categoryKey)
-                || "station".equals(categoryKey) || "bus_stop".equals(categoryKey)) {
+        if (SpotlightProfile.CAT_STATION.equals(categoryKey)
+                || SpotlightProfile.CAT_BUS_STOP.equals(categoryKey)) {
             String railway = val(tags, "railway");
-            String amenity = val(tags, "amenity");
-            if ("station".equals(railway) || "ferry_terminal".equals(amenity) || "bus_station".equals(amenity)) {
+            if ("station".equals(railway) || "bus_station".equals(val(tags, "amenity"))) {
                 return 2;
             }
             if ("halt".equals(railway) || "tram_stop".equals(railway) || "bus_stop".equals(val(tags, "highway"))) {
                 return 1;
             }
-        }
-        if (SpotlightProfile.CAT_TOILETS.equals(categoryKey)) {
-            if ("toilets".equals(val(tags, "amenity"))) {
-                return "customers".equals(val(tags, "access")) ? 0 : 2;
-            }
-            return -1;
         }
         return explicitName.isEmpty() ? 0 : 0;
     }

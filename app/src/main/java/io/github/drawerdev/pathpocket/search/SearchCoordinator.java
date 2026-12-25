@@ -33,6 +33,11 @@ public final class SearchCoordinator {
         }
     }
 
+    /** Receives the results found so far while a long search goes on, on the searching thread. */
+    public interface ProgressListener {
+        void onPartial(List<SearchScorer.Candidate> candidates);
+    }
+
     private SearchCoordinator() {
     }
 
@@ -102,7 +107,21 @@ public final class SearchCoordinator {
             int limit,
             CancellationSignal cancellationSignal
     ) {
-        List<SearchScorer.Candidate> combined = new ArrayList<SearchScorer.Candidate>();
+        return searchAll(context, query, categoryKey, centerLat, centerLon, limit, cancellationSignal, null);
+    }
+
+    /** As above; {@code listener} (may be {@code null}) gets partial results of a .map search. */
+    public static List<SearchScorer.Candidate> searchAll(
+            final Context context,
+            final String query,
+            String categoryKey,
+            final double centerLat,
+            final double centerLon,
+            final int limit,
+            CancellationSignal cancellationSignal,
+            final ProgressListener listener
+    ) {
+        final List<SearchScorer.Candidate> combined = new ArrayList<SearchScorer.Candidate>();
         boolean includeBookmarks = categoryKey == null || categoryKey.isEmpty() || "bookmarks".equals(categoryKey);
         boolean includePois = !"bookmarks".equals(categoryKey);
 
@@ -168,6 +187,25 @@ public final class SearchCoordinator {
                         centerLon,
                         limit,
                         cancellationSignal
+                );
+            } else if (query != null && !query.trim().isEmpty()) {
+                ProgressListener withBookmarks = listener == null ? null : new ProgressListener() {
+                    @Override
+                    public void onPartial(List<SearchScorer.Candidate> found) {
+                        List<SearchScorer.Candidate> all = new ArrayList<SearchScorer.Candidate>(combined);
+                        all.addAll(found);
+                        listener.onPartial(SearchScorer.rank(query, centerLat, centerLon, all, limit));
+                    }
+                };
+                poiResults = MapFileSearcher.searchByWord(
+                        context,
+                        query.trim(),
+                        categoryKey,
+                        centerLat,
+                        centerLon,
+                        limit,
+                        cancellationSignal,
+                        withBookmarks
                 );
             } else {
                 poiResults = MapFileSearcher.searchFallback(

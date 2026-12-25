@@ -18,8 +18,9 @@
     <string name="btn_lock_touch">誤タッチ防止</string>
 
     <string name="chip_food_supplies">食料・日用品</string>
-    <string name="chip_transit">交通</string>
-    <string name="chip_toilets">トイレ</string>
+    <string name="chip_eat">飲食店</string>
+    <string name="chip_station">駅</string>
+    <string name="chip_bus_stop">バス停</string>
     <string name="chip_emergency">緊急（避難・水・病院）</string>
     <string name="chip_bookmarks">保存済み</string>
 
@@ -110,7 +111,6 @@
     <string name="notif_permission_denied">通知権限が許可されていないため、通知バー表示なしで案内を継続します。</string>
 
     <string name="title_search">オフライン検索</string>
-    <string name="search_empty_poi">.poi データがありません。保存済みピン検索や地図長押しが使えます。</string>
     <string name="search_no_results">一致する場所が見つかりませんでした。</string>
 
     <string name="title_data_manager">オフライン地図・データ管理</string>
@@ -238,7 +238,7 @@
     <string name="manual_replaced_by_gps">GPS の位置に戻りました。</string>
     <string name="origin_manual">現在地（手動）</string>
     <string name="distance_from_anchor">基準点から %1$s</string>
-    <string name="map_tapped_road">道路・路線</string>
+    <string name="map_target_locked">目的地を変えるには、× で閉じてください</string>
     <string name="map_tapped_poi">地図上の施設</string>
     <string name="near_landmark_fmt">%1$s 付近</string>
     <string name="plus_code_fmt">Plus Code: %1$s</string>
@@ -270,6 +270,7 @@
     <string name="spotlight_searching_fmt">%1$sを検索中…（%2$sから半径%3$s）</string>
     <string name="spotlight_banner_scope_fmt">%1$s: %2$d件（%3$sから%4$s圏内）</string>
     <string name="search_in_progress_scope">周辺（半径 2km〜10km）を検索中…</string>
+    <string name="search_in_progress_all">近い順に、地図の全体から探しています…</string>
     <string name="search_results_scope_fmt">%1$d件（%3$sから%2$s圏内）</string>
     <string name="route_calc_btn_busy">計算中…</string>
 

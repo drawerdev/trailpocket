@@ -31,7 +31,7 @@ Put a map file on the phone once, and the map, the search and the routes all wor
 It is written in plain Java with the standard Android View toolkit, and is made to stay light on old phones and small screens.
 
 - Shows OpenStreetMap maps (Mapsforge `.map` files), in light, dark and e-ink colours.
-- Searches inside the map file: stations, bus stops, shops, toilets, and evacuation, water and medical places. Also reads coordinates and Plus Codes.
+- Searches inside the map file: stations, bus stops, restaurants, shops, and evacuation, water and medical places. Also reads coordinates and Plus Codes.
 - Finds walking and cycling routes along the roads in the map, with turn directions and voice.
 - Records tracks and saves places as GPX.
 - No GPS signal? Set "I am here" by hand on the map.
