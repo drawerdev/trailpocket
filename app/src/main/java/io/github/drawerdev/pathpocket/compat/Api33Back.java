@@ -3,6 +3,7 @@ package io.github.drawerdev.pathpocket.compat;
 
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.Dialog;
 import android.os.Build;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
@@ -29,6 +30,17 @@ public final class Api33Back {
         activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
         return callback;
+    }
+
+    /** A dialog's callback lives as long as the dialog, so it is not unregistered. */
+    public static void register(Dialog dialog, final Runnable action) {
+        dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        action.run();
+                    }
+                });
     }
 
     public static void unregister(Activity activity, Object token) {

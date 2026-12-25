@@ -48,6 +48,7 @@ public final class SearchScorer {
         private final String subtitleExtra;
         private final int priorityBias;
         private final int kind;
+        private final String originalName;
 
         /**
          * Creates a new immutable {@link Candidate}.
@@ -104,6 +105,25 @@ public final class SearchScorer {
                 String subtitleExtra,
                 int priorityBias,
                 int kind) {
+            this(id, name, category, lat, lon, isBookmark, subtitleExtra, priorityBias, kind, "");
+        }
+
+        /**
+         * As above, with the name in the place's own language when {@code name} is another one,
+         * so that a word matches either.
+         */
+        public Candidate(
+                String id,
+                String name,
+                String category,
+                double lat,
+                double lon,
+                boolean isBookmark,
+                String subtitleExtra,
+                int priorityBias,
+                int kind,
+                String originalName) {
+            this.originalName = originalName != null ? originalName : "";
             this.kind = kind;
             this.id = id != null ? id : "";
             this.name = name != null ? name : "";
@@ -121,6 +141,10 @@ public final class SearchScorer {
 
         public String getName() {
             return name;
+        }
+
+        public String getOriginalName() {
+            return originalName;
         }
 
         public String getCategory() {
@@ -141,6 +165,14 @@ public final class SearchScorer {
 
         public String getSubtitleExtra() {
             return subtitleExtra;
+        }
+
+        /** The original name, when there is one, before {@link #getSubtitleExtra()}. */
+        public String getExtraWithOriginalName() {
+            if (originalName.isEmpty()) {
+                return subtitleExtra;
+            }
+            return subtitleExtra.isEmpty() ? originalName : originalName + " • " + subtitleExtra;
         }
 
         public int getPriorityBias() {
@@ -193,13 +225,21 @@ public final class SearchScorer {
 
         /** Match quality of one candidate; {@link #TIER_NO_MATCH} when it does not match. */
         public int tier(Candidate candidate) {
-            String name = normalize(candidate.getName());
-            int tier = nameTier(full, name);
-            if (!stripped.isEmpty() && candidate.getKind() == strippedKind) {
-                tier = Math.max(tier, nameTier(stripped, name));
+            int tier = tierOf(candidate.getName(), candidate.getKind());
+            if (!candidate.getOriginalName().isEmpty()) {
+                tier = Math.max(tier, tierOf(candidate.getOriginalName(), candidate.getKind()));
             }
             if (tier == TIER_NO_MATCH && normalize(candidate.getCategory()).contains(full)) {
                 tier = TIER_CATEGORY;
+            }
+            return tier;
+        }
+
+        private int tierOf(String written, int kind) {
+            String name = normalize(written);
+            int tier = nameTier(full, name);
+            if (!stripped.isEmpty() && kind == strippedKind) {
+                tier = Math.max(tier, nameTier(stripped, name));
             }
             return tier;
         }

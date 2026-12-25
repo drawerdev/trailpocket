@@ -183,6 +183,36 @@ public final class NavigationSession {
         return instance;
     }
 
+    /** Remakes the voice, so that it matches the words, and rewrites the notification. */
+    public static synchronized void onLanguageChanged() {
+        if (instance != null) {
+            instance.applyLanguageChange();
+        }
+    }
+
+    private synchronized void applyLanguageChange() {
+        if (voiceSpeaker != null) {
+            voiceSpeaker.shutdown();
+            voiceSpeaker = null;
+            ensureVoiceSpeakerLocked();
+        }
+        if (engine.isActive()) {
+            if (latestNavUpdate != null) {
+                updateServiceNotificationLocked(latestNavUpdate);
+            } else {
+                NavigationForegroundService.updateTextIfRunning(appContext,
+                        appContext.getString(R.string.nav_notif_text));
+            }
+        } else if (standaloneRecording) {
+            if (standaloneRecordedTrack.isEmpty()) {
+                NavigationForegroundService.updateTextIfRunning(appContext,
+                        appContext.getString(R.string.gpx_rec_notif_text));
+            } else {
+                updateStandaloneNotificationLocked();
+            }
+        }
+    }
+
     public NavigationEngine getEngine() {
         return engine;
     }

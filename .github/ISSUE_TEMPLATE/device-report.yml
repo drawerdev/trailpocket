@@ -6,9 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        This is a one-person project. Replies may be slow (usually on weekends). Please do not write personal info (email, phone number, real name). Do not write your home or other places you go, either. You can write in English or Japanese.
+        This is a one-person project. Replies may be slow (usually on weekends). Please do not write personal info (email, phone number, real name). Do not write street addresses, your home or other places you often go, either; if you tell us where you tried the app, the town or city is enough. You can write in English or Japanese.
 
-        一人で作っています。返事が遅くなることがあります（たいてい週末です）。個人の情報（メールアドレス・電話番号・本名）は書かないでください。自宅やよく行く場所も書かないでください。日本語でも英語でも大丈夫です。
+        一人で作っています。返事が遅くなることがあります（たいてい週末です）。個人の情報（メールアドレス・電話番号・本名）は書かないでください。番地・自宅・よく行く場所も書かないでください。試した場所を教えてくれるときは、町の名前までで十分です。日本語でも英語でも大丈夫です。
   - type: input
     id: model
     attributes:
@@ -20,7 +20,7 @@ body:
     id: android
     attributes:
       label: "Android version / Android の版"
-      placeholder: "e.g. 4.0.4"
+      placeholder: "e.g. 5.1"
     validations:
       required: true
   - type: input
@@ -40,10 +40,26 @@ body:
         - "Does not work / 動かない"
     validations:
       required: true
+  - type: input
+    id: town
+    attributes:
+      label: "Town and country / 町と国"
+      description: "Optional. Town or city and country only, no street or home address / 任意。町の名前と国まで。番地や自宅は書かないでください"
+    validations:
+      required: false
+  - type: input
+    id: map_file
+    attributes:
+      label: "Map file / 使った地図"
+      description: "Optional / 任意"
+      placeholder: "e.g. kanto.map / 例: kanto.map"
+    validations:
+      required: false
   - type: textarea
     id: tried
     attributes:
       label: "What you tried / 試したこと"
+      description: "A 5-minute check: find a station or a stop, find a shop, make a route of about 1 km, then walk a little and listen to the guidance / 5 分で試す例: 駅か停留所を探す、店を探す、1 km ほどの経路を出す、少し歩いて案内を聞く"
     validations:
       required: false
   - type: textarea

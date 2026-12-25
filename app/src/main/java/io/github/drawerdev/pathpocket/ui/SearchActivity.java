@@ -2,6 +2,7 @@
 package io.github.drawerdev.pathpocket.ui;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -35,6 +36,7 @@ import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.SearchScorer;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
+import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.search.PoiDbReader;
 import io.github.drawerdev.pathpocket.search.SearchCoordinator;
 
@@ -84,6 +86,11 @@ public class SearchActivity extends Activity {
             this.button = button;
             this.key = key;
         }
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLanguage.wrap(newBase));
     }
 
     @Override
@@ -195,8 +202,9 @@ public class SearchActivity extends Activity {
                 if (c.isBookmark()) {
                     res.putExtra(RESULT_BOOKMARK_ID, c.getId());
                 }
-                if (c.getSubtitleExtra() != null && !c.getSubtitleExtra().isEmpty()) {
-                    res.putExtra(RESULT_SUBTITLE_EXTRA, c.getSubtitleExtra());
+                String extra = c.getExtraWithOriginalName();
+                if (!extra.isEmpty()) {
+                    res.putExtra(RESULT_SUBTITLE_EXTRA, extra);
                 }
                 setResult(RESULT_OK, res);
                 finish();
@@ -267,7 +275,7 @@ public class SearchActivity extends Activity {
         progressSearch.setVisibility(View.VISIBLE);
         txtNotice.setVisibility(View.VISIBLE);
         txtNotice.setText(q.trim().isEmpty() || SpotlightProfile.CAT_BOOKMARKS.equals(cat)
-                ? R.string.search_in_progress_scope
+                ? (GeoMath.isImperial() ? R.string.search_in_progress_scope_mi : R.string.search_in_progress_scope)
                 : R.string.search_in_progress_all);
         if (!q.trim().isEmpty()) {
             // Until results come in, keep only what still fits the new word.
@@ -394,7 +402,8 @@ public class SearchActivity extends Activity {
             double dist = GeoMath.haversineMeters(centerLat, centerLon, c.getLat(), c.getLon());
             String distStr = GeoMath.formatDistance(dist, japanese);
             String catStr = c.getCategory().length() > 0 ? (c.getCategory() + " · ") : "";
-            subtitle.setText(catStr + distStr);
+            String original = c.getOriginalName().isEmpty() ? "" : (c.getOriginalName() + " · ");
+            subtitle.setText(original + catStr + distStr);
             String extraText = c.getSubtitleExtra();
             if (extraText != null && !extraText.isEmpty()) {
                 extra.setText(extraText);

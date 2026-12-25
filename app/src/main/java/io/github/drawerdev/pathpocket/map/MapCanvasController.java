@@ -47,6 +47,9 @@ import org.mapsforge.map.layer.renderer.RendererJob;
 import org.mapsforge.map.layer.renderer.TileRendererLayer;
 import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.scalebar.MapScaleBar;
+import org.mapsforge.map.scalebar.DefaultMapScaleBar;
+import org.mapsforge.map.scalebar.ImperialUnitAdapter;
+import org.mapsforge.map.scalebar.MetricUnitAdapter;
 import org.mapsforge.map.util.LayerUtil;
 import org.mapsforge.map.view.InputListener;
 
@@ -217,6 +220,7 @@ public final class MapCanvasController {
 
         int memClass = getMemoryClassMb(context);
         mapView.setClickable(true);
+        applyScaleBarUnit();
         mapView.getMapScaleBar().setVisible(true);
         mapView.getMapScaleBar().setScaleBarPosition(MapScaleBar.ScaleBarPosition.BOTTOM_CENTER);
         mapView.setBuiltInZoomControls(false);
@@ -326,6 +330,19 @@ public final class MapCanvasController {
         return true;
     }
 
+    /** The scale bar follows the distance unit of the settings. */
+    public void applyScaleBarUnit() {
+        MapScaleBar bar = mapView.getMapScaleBar();
+        if (bar instanceof DefaultMapScaleBar) {
+            // The bar shows both; the chosen unit is the upper one.
+            DefaultMapScaleBar both = (DefaultMapScaleBar) bar;
+            boolean imperial = GeoMath.isImperial();
+            both.setDistanceUnitAdapter(imperial ? ImperialUnitAdapter.INSTANCE : MetricUnitAdapter.INSTANCE);
+            both.setSecondaryDistanceUnitAdapter(imperial ? MetricUnitAdapter.INSTANCE : ImperialUnitAdapter.INSTANCE);
+            bar.redrawScaleBar();
+        }
+    }
+
     public void reloadMapsAndThemeIfNeeded(String newThemeMode, OnMapLongPressListener longPressListener) {
         String resolvedTheme = newThemeMode != null ? newThemeMode : AppPrefs.THEME_LIGHT;
         Parameters.ANTI_ALIASING = !AppPrefs.THEME_EINK.equals(resolvedTheme);
@@ -395,7 +412,8 @@ public final class MapCanvasController {
         if (mapFiles == null || mapFiles.isEmpty()) {
             return "";
         }
-        StringBuilder sb = new StringBuilder();
+        // Place names are chosen by language when the files are opened.
+        StringBuilder sb = new StringBuilder(Locale.getDefault().toString()).append('|');
         for (int i = 0; i < mapFiles.size(); i++) {
             File f = mapFiles.get(i);
             if (i > 0) {

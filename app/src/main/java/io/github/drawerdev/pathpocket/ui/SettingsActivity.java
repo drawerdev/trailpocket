@@ -25,18 +25,26 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 
+import io.github.drawerdev.pathpocket.PathPocketApp;
 import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api20Insets;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.ErrorReport;
+import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
 import io.github.drawerdev.pathpocket.core.UiButtonSize;
+import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
 
 public class SettingsActivity extends Activity {
     private static final String STATE_CHANGES = "has_changes";
     private boolean hasChanges;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLanguage.wrap(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,15 +69,20 @@ public class SettingsActivity extends Activity {
 
         setUpAbout();
 
+        RadioGroup rgLanguage = (RadioGroup) findViewById(R.id.rg_language);
         CheckBox chkVoice = (CheckBox) findViewById(R.id.chk_voice_guidance);
         RadioGroup rgTheme = (RadioGroup) findViewById(R.id.rg_theme_mode);
         RadioGroup rgButtonSize = (RadioGroup) findViewById(R.id.rg_button_size);
+        RadioGroup rgUnit = (RadioGroup) findViewById(R.id.rg_distance_unit);
         CheckBox chkFast = (CheckBox) findViewById(R.id.chk_fast_route);
         CheckBox chkRecord = (CheckBox) findViewById(R.id.chk_record_gpx);
         CheckBox chkVolumeZoom = (CheckBox) findViewById(R.id.chk_volume_zoom);
         RadioGroup rgProfile = (RadioGroup) findViewById(R.id.rg_spotlight_profile);
         Button btnLicenses = (Button) findViewById(R.id.btn_settings_licenses);
 
+        String language = AppPrefs.getLanguage(this);
+        rgLanguage.check(AppLanguage.JAPANESE.equals(language) ? R.id.rb_language_ja
+                : (AppLanguage.ENGLISH.equals(language) ? R.id.rb_language_en : R.id.rb_language_auto));
         chkVoice.setChecked(AppPrefs.isVoiceGuidanceEnabled(this));
         String mode = AppPrefs.getThemeMode(this);
         if (AppPrefs.THEME_DARK.equals(mode)) {
@@ -83,6 +96,9 @@ public class SettingsActivity extends Activity {
         rgButtonSize.check(UiButtonSize.SIZE_COMPACT.equals(buttonSize) ? R.id.rb_button_size_compact
                 : (UiButtonSize.SIZE_LARGE.equals(buttonSize) ? R.id.rb_button_size_large
                 : R.id.rb_button_size_standard));
+        String unit = AppPrefs.getDistanceUnit(this);
+        rgUnit.check(GeoMath.UNIT_KM.equals(unit) ? R.id.rb_unit_km
+                : (GeoMath.UNIT_MILES.equals(unit) ? R.id.rb_unit_mi : R.id.rb_unit_auto));
         chkFast.setChecked(AppPrefs.isFastRoute(this));
         chkRecord.setChecked(AppPrefs.isRecordGpx(this));
         chkVolumeZoom.setChecked(AppPrefs.isVolumeZoomEnabled(this));
@@ -95,6 +111,22 @@ public class SettingsActivity extends Activity {
             rgProfile.check(R.id.rb_profile_auto);
         }
 
+        rgLanguage.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                String next = checkedId == R.id.rb_language_ja ? AppLanguage.JAPANESE
+                        : (checkedId == R.id.rb_language_en ? AppLanguage.ENGLISH : AppLanguage.AUTO);
+                // Also called when the view state is restored, with the value already stored.
+                if (next.equals(AppPrefs.getLanguage(SettingsActivity.this))) {
+                    return;
+                }
+                AppPrefs.setLanguage(SettingsActivity.this, next);
+                ((PathPocketApp) getApplication()).refreshLanguage();
+                hasChanges = true;
+                setResult(RESULT_OK);
+                recreate();
+            }
+        });
         chkVoice.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
@@ -122,6 +154,17 @@ public class SettingsActivity extends Activity {
                         checkedId == R.id.rb_button_size_compact ? UiButtonSize.SIZE_COMPACT
                                 : (checkedId == R.id.rb_button_size_large ? UiButtonSize.SIZE_LARGE
                                 : UiButtonSize.SIZE_STANDARD));
+                hasChanges = true;
+                setResult(RESULT_OK);
+            }
+        });
+        rgUnit.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                AppPrefs.setDistanceUnit(SettingsActivity.this,
+                        checkedId == R.id.rb_unit_km ? GeoMath.UNIT_KM
+                                : (checkedId == R.id.rb_unit_mi ? GeoMath.UNIT_MILES
+                                : GeoMath.UNIT_AUTO));
                 hasChanges = true;
                 setResult(RESULT_OK);
             }

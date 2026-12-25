@@ -246,5 +246,13 @@ public class SearchScorerTest {
         SearchScorer.Candidate station = at("st", "Ueno", SearchScorer.KIND_STATION, 0.002);
         assertEquals("st a", ids("ueno", b, a, station));
     }
-}
 
+    @Test
+    public void eitherNameMatchesAndTheBetterWayCounts() {
+        SearchScorer.Candidate place = new SearchScorer.Candidate("1", "Okachimachi", "", 35.7, 139.77,
+                false, "", 0, SearchScorer.KIND_STATION, "\u5fa1\u5f92\u753a");
+        assertEquals(SearchScorer.TIER_EXACT, new SearchScorer.Query("Okachimachi").tier(place));
+        assertEquals(SearchScorer.TIER_EXACT, new SearchScorer.Query("\u5fa1\u5f92\u753a").tier(place));
+        assertEquals(SearchScorer.TIER_EXACT, new SearchScorer.Query("\u5fa1\u5f92\u753a\u99c5").tier(place));
+    }
+}

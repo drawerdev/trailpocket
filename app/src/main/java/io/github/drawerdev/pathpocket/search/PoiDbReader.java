@@ -529,7 +529,8 @@ public final class PoiDbReader {
                             false,
                             summary.badges,
                             summary.priorityBias,
-                            SpotlightProfile.placeKind(tags)
+                            SpotlightProfile.placeKind(tags),
+                            summary.originalName
                     ));
                 }
             }

@@ -76,6 +76,7 @@ import io.github.drawerdev.pathpocket.core.SpotlightProfile;
 import io.github.drawerdev.pathpocket.core.MapTapPolicy;
 import io.github.drawerdev.pathpocket.core.TurnCue;
 import io.github.drawerdev.pathpocket.core.UiButtonSize;
+import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.FileImporter;
 import io.github.drawerdev.pathpocket.map.MapCanvasController;
@@ -239,6 +240,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     private float lastDrawnAcc;
     private double myEle = Double.NaN;
     private boolean japanese;
+    /** The locale the screen was built in. */
+    private Locale createdLocale;
     private AlertDialog activeDialog;
     private PopupMenu activePopupMenu;
     private Object backCallbackToken;
@@ -254,10 +257,16 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLanguage.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        japanese = "ja".equals(Locale.getDefault().getLanguage());
+        createdLocale = Locale.getDefault();
+        japanese = "ja".equals(createdLocale.getLanguage());
         navSession = NavigationSession.getInstance(this);
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         defaultDisplay = getWindowManager().getDefaultDisplay();
@@ -395,7 +404,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                         candidate.getLon(),
                         false,
                         candidate.isBookmark() ? candidate.getId() : null,
-                        candidate.getSubtitleExtra()
+                        candidate.getExtraWithOriginalName()
                 );
             }
 
@@ -413,6 +422,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     return;
                 }
                 StringBuilder extra = new StringBuilder();
+                if (!match.originalName.isEmpty()) {
+                    extra.append(match.originalName).append(" • ");
+                }
                 if (!match.category.isEmpty()) {
                     extra.append(match.category);
                 } else {
@@ -567,7 +579,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 if (activeDialog != null && activeDialog.isShowing()) {
                     activeDialog.dismiss();
                 }
-                activeDialog = DataManagerActivity.showJapanRegionDownloadDialog(MainActivity.this);
+                activeDialog = "ja".equals(Locale.getDefault().getLanguage())
+                        ? DataManagerActivity.showJapanRegionDownloadDialog(MainActivity.this)
+                        : DataManagerActivity.showCountryMapDialog(MainActivity.this);
             }
         });
         findViewById(R.id.btn_onboard_dl_other).setOnClickListener(new View.OnClickListener() {
@@ -1224,9 +1238,15 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
         progressSpotlight.setVisibility(View.VISIBLE);
         btnSpotlightList.setVisibility(View.GONE);
-        String approxScope = spotlightRadiusTier == 0
-                ? (japanese ? "約7〜10km" : "~7–10 km")
-                : (spotlightRadiusTier == 1 ? (japanese ? "約13〜25km" : "~13–25 km") : (japanese ? "約20〜55km" : "~20–55 km"));
+        String approxScope;
+        if (GeoMath.isImperial()) {
+            String miles = spotlightRadiusTier == 0 ? "4〜6" : (spotlightRadiusTier == 1 ? "8〜16" : "12〜34");
+            approxScope = japanese ? "約" + miles + "マイル" : "~" + miles.replace('〜', '–') + " mi";
+        } else {
+            approxScope = spotlightRadiusTier == 0
+                    ? (japanese ? "約7〜10km" : "~7–10 km")
+                    : (spotlightRadiusTier == 1 ? (japanese ? "約13〜25km" : "~13–25 km") : (japanese ? "約20〜55km" : "~20–55 km"));
+        }
         txtSpotlightBanner.setText(getString(
                 R.string.spotlight_searching_fmt,
                 localizeCategoryName(category),
@@ -1490,6 +1510,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         boolean noMaps = mapController.getLoadedMapCount() == 0;
         noMapBannerPanel.setVisibility(noMaps ? View.VISIBLE : View.GONE);
         onboardingCardPanel.setVisibility(noMaps && !importingInMain ? View.VISIBLE : View.GONE);
+        ((TextView) findViewById(R.id.txt_onboard_unit)).setText(
+                GeoMath.isImperial() ? R.string.onboard_unit_mi : R.string.onboard_unit_km);
     }
 
     private void applyUiThemeStyling() {
@@ -1816,10 +1838,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             sheetElevationRow.setVisibility(View.GONE);
             return;
         }
-        String gain = Math.round(route.getElevationGainMeters()) + "m";
-        String loss = Math.round(route.getElevationLossMeters()) + "m";
-        String minE = Math.round(route.getMinElevationMeters()) + "m";
-        String maxE = Math.round(route.getMaxElevationMeters()) + "m";
+        String gain = GeoMath.formatElevation(route.getElevationGainMeters());
+        String loss = GeoMath.formatElevation(route.getElevationLossMeters());
+        String minE = GeoMath.formatElevation(route.getMinElevationMeters());
+        String maxE = GeoMath.formatElevation(route.getMaxElevationMeters());
         txtSheetElevation.setText(getString(R.string.elevation_summary_fmt, gain, loss, minE, maxE));
         viewElevationSparkline.setElevationProfile(route.getTrackPoints(), progressIdx);
         if (!sheetCollapsed) {
@@ -2515,14 +2537,14 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     text.append(getString(R.string.location_banner_searching));
                 }
                 if (hasFix && !stale && navSession.getLastLocElapsedMs() > navSession.getLastGpsFixArrivalMs()) {
-                    text.append('\n').append(getString(R.string.location_banner_network_meanwhile,
-                            Math.round(navSession.getLastKnownAcc())));
+                    text.append('\n').append(accuracyText(R.string.location_banner_network_meanwhile,
+                            R.string.location_banner_network_meanwhile_ft));
                 }
                 break;
             }
             case LocationStatus.ROUGH:
-                text.append(getString(R.string.location_banner_rough,
-                        Math.round(navSession.getLastKnownAcc())));
+                text.append(accuracyText(R.string.location_banner_rough,
+                        R.string.location_banner_rough_ft));
                 break;
             default:
                 break;
@@ -2545,6 +2567,15 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         boolean canFix = sources != LocationFreshness.SOURCES_OK;
         btnLocationSettings.setVisibility(canFix ? View.VISIBLE : View.GONE);
         locationBannerPanel.setVisibility(View.VISIBLE);
+    }
+
+    /** "about ±○" of the last fix, in the chosen unit. */
+    private String accuracyText(int meterText, int feetText) {
+        float acc = navSession.getLastKnownAcc();
+        if (GeoMath.isImperial()) {
+            return getString(feetText, (int) GeoMath.feet(acc));
+        }
+        return getString(meterText, Math.round(acc));
     }
 
     private String formatLocationAge(long ageMs) {
@@ -2979,6 +3010,9 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SETTINGS && languageChanged()) {
+            return; // onResume rebuilds the screen, which reads every setting again.
+        }
         if (requestCode == REQ_SEARCH && resultCode == RESULT_OK && data != null) {
             if (data.getBooleanExtra(SearchActivity.RESULT_ACTION_SPOTLIGHT, false)) {
                 String cat = data.getStringExtra(SearchActivity.RESULT_SPOTLIGHT_CATEGORY);
@@ -3003,6 +3037,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
             LatLong c = mapController.getCenter();
             mapController.centerOnLoadedMapsIfNeeded(c != null, c != null ? c.latitude : 0.0, c != null ? c.longitude : 0.0);
             if (requestCode == REQ_SETTINGS) applyButtonSizeStyling();
+            mapController.applyScaleBarUnit();
             applyUiThemeStyling();
             if (navSession.isNavActive() && navSession.isFollowLocation()) {
                 mapView.post(new Runnable() { @Override public void run() {
@@ -3336,9 +3371,24 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         }
     }
 
+    private boolean languageChanged() {
+        return !Locale.getDefault().equals(createdLocale);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        if (languageChanged()) {
+            // Posted: the same path as rotation, once this resume is over.
+            mapView.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing() && !isDestroyed()) {
+                        recreate();
+                    }
+                }
+            });
+        }
         navSession.attachUi(this);
         restoreUiFromSession();
         locationBannerPanel.removeCallbacks(locationStatusTicker);

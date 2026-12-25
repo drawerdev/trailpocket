@@ -60,6 +60,8 @@ public final class MapFileSearcher {
         public final double lon;
         public final double distanceMeters;
         public final boolean isPoi;
+        /** The place's own name where another one is shown, else "". */
+        public final String originalName;
 
         public TapMatch(
                 String name,
@@ -68,7 +70,9 @@ public final class MapFileSearcher {
                 double lat,
                 double lon,
                 double distanceMeters,
-                boolean isPoi) {
+                boolean isPoi,
+                String originalName) {
+            this.originalName = originalName != null ? originalName : "";
             this.name = name != null ? name : "";
             this.category = category != null ? category : "";
             this.badges = badges != null ? badges : "";
@@ -87,6 +91,23 @@ public final class MapFileSearcher {
      * under the finger. Lines such as roads, rivers and borders are never selected.
      */
     public static TapMatch selectAtTap(
+            MapDataStore store,
+            int tileSize,
+            double tapLat,
+            double tapLon,
+            double hitRadiusMeters,
+            int mapZoom,
+            boolean preferJapanese) {
+        PlainNameMapFile.setRawNames(true);
+        try {
+            return readAtTap(
+                    store, tileSize, tapLat, tapLon, hitRadiusMeters, mapZoom, preferJapanese);
+        } finally {
+            PlainNameMapFile.setRawNames(false);
+        }
+    }
+
+    private static TapMatch readAtTap(
             MapDataStore store,
             int tileSize,
             double tapLat,
@@ -119,7 +140,7 @@ public final class MapFileSearcher {
                             toTagMap(poi.tags), null, "", preferJapanese);
                     if (!summary.displayName.isEmpty()) {
                         best = new TapMatch(summary.displayName, summary.localizedCategory,
-                                summary.badges, poi.position.latitude, poi.position.longitude, d, true);
+                                summary.badges, poi.position.latitude, poi.position.longitude, d, true, summary.originalName);
                     }
                 }
             }
@@ -146,7 +167,7 @@ public final class MapFileSearcher {
                             tags, null, "", preferJapanese);
                     if (!summary.displayName.isEmpty() && !summary.synthesizedName) {
                         best = new TapMatch(summary.displayName, summary.localizedCategory,
-                                summary.badges, label.latitude, label.longitude, d, true);
+                                summary.badges, label.latitude, label.longitude, d, true, summary.originalName);
                     }
                 }
             }
@@ -178,6 +199,22 @@ public final class MapFileSearcher {
     }
 
     public static TapMatch inspectNearTap(
+            MapDataStore store,
+            int tileSize,
+            double tapLat,
+            double tapLon,
+            double hitRadiusMeters,
+            boolean preferJapanese) {
+        PlainNameMapFile.setRawNames(true);
+        try {
+            return readNearTap(
+                    store, tileSize, tapLat, tapLon, hitRadiusMeters, preferJapanese);
+        } finally {
+            PlainNameMapFile.setRawNames(false);
+        }
+    }
+
+    private static TapMatch readNearTap(
             MapDataStore store,
             int tileSize,
             double tapLat,
@@ -231,7 +268,8 @@ public final class MapFileSearcher {
                                 poi.position.latitude,
                                 poi.position.longitude,
                                 d,
-                                true
+                                true,
+                                summary.originalName
                         );
                     }
                 }
@@ -271,7 +309,8 @@ public final class MapFileSearcher {
                                     poi.position.latitude,
                                     poi.position.longitude,
                                     d,
-                                    true
+                                    true,
+                                    summary.originalName
                             );
                         }
                     }
@@ -306,7 +345,8 @@ public final class MapFileSearcher {
                                     anchorLat,
                                     anchorLon,
                                     d,
-                                    false
+                                    false,
+                                    summary.originalName
                             );
                         }
                     }
@@ -353,6 +393,24 @@ public final class MapFileSearcher {
     }
 
     public static List<SearchScorer.Candidate> searchFallback(
+            Context context,
+            String query,
+            String categoryKey,
+            double centerLat,
+            double centerLon,
+            int limit,
+            int radiusTier,
+            CancellationSignal cancellationSignal) {
+        PlainNameMapFile.setRawNames(true);
+        try {
+            return readFallback(
+                    context, query, categoryKey, centerLat, centerLon, limit, radiusTier, cancellationSignal);
+        } finally {
+            PlainNameMapFile.setRawNames(false);
+        }
+    }
+
+    private static List<SearchScorer.Candidate> readFallback(
             Context context,
             String query,
             String categoryKey,
@@ -500,7 +558,8 @@ public final class MapFileSearcher {
             SearchScorer.Candidate candidate = new SearchScorer.Candidate(
                     "map_" + (nextId++), summary.displayName, summary.localizedCategory,
                     at.latitude, at.longitude, false, summary.badges, summary.priorityBias,
-                    road ? SearchScorer.KIND_ROAD : SpotlightProfile.placeKind(tags));
+                    road ? SearchScorer.KIND_ROAD : SpotlightProfile.placeKind(tags),
+                    summary.originalName);
             int tier = prepared.tier(candidate);
             if (tier == SearchScorer.TIER_NO_MATCH || !dedupe.add(dedupeKey(summary, at.latitude, at.longitude))) {
                 return false;
@@ -515,6 +574,24 @@ public final class MapFileSearcher {
      * then points out to {@link SearchArea#MAX_RADIUS_METERS}, then areas a little farther. {@code listener} may be {@code null}.
      */
     static List<SearchScorer.Candidate> searchByWord(
+            Context context,
+            String query,
+            String categoryKey,
+            double centerLat,
+            double centerLon,
+            int limit,
+            CancellationSignal cancellationSignal,
+            SearchCoordinator.ProgressListener listener) {
+        PlainNameMapFile.setRawNames(true);
+        try {
+            return readByWord(
+                    context, query, categoryKey, centerLat, centerLon, limit, cancellationSignal, listener);
+        } finally {
+            PlainNameMapFile.setRawNames(false);
+        }
+    }
+
+    private static List<SearchScorer.Candidate> readByWord(
             Context context,
             String query,
             String categoryKey,
@@ -740,10 +817,12 @@ public final class MapFileSearcher {
                 false,
                 summary.badges,
                 summary.priorityBias,
-                kind
+                kind,
+                summary.originalName
         ));
     }
 
+    /** Reads with the names as stored, so that the original one is at hand. */
     private static Map<String, String> toTagMap(List<Tag> tags) {
         Map<String, String> map = new LinkedHashMap<String, String>();
         if (tags != null) {
@@ -752,6 +831,16 @@ public final class MapFileSearcher {
                 if (t != null && t.key != null && t.value != null && !map.containsKey(t.key)) {
                     map.put(t.key, t.value);
                 }
+            }
+        }
+        String stored = map.get("name");
+        if (stored != null && (stored.indexOf('\r') >= 0 || stored.indexOf('\b') >= 0)) {
+            String shown = PlainNameMapFile.localizedName(
+                    stored, Locale.getDefault().getLanguage());
+            String original = PlainNameMapFile.originalName(stored);
+            map.put("name", shown);
+            if (!original.equals(shown)) {
+                map.put(OsmPoiFormatter.ORIGINAL_NAME, original);
             }
         }
         return map;

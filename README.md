@@ -36,7 +36,10 @@ It is written in plain Java with the standard Android View toolkit, and is made 
 - Records tracks and saves places as GPX.
 - No GPS signal? Set "I am here" by hand on the map.
 - No ads, no tracking. No network use at all (no INTERNET permission). Your location never leaves the phone.
-- English and Japanese.
+- English and Japanese, following the phone's language; you can also choose one in Settings.
+- Place names follow the phone's language where the map has them; on phones set to a Latin-script language, English names stand in for names in other scripts. Search finds both the shown and the original name.
+- Distances in kilometres or miles (automatic by the phone's country, or your choice).
+- A list of maps by country.
 
 > **In a disaster**, always use official evacuation information too. The evacuation, water and medical places come from OpenStreetMap, which does not list every one of them, and some may be out of date.
 
@@ -52,7 +55,7 @@ On Android 4.x, download the APK on a PC or another phone, then copy it to the d
 
 No maps are included. TrailPocket cannot download them itself, because it does not use the network.
 
-1. In the app, open the map data screen and tap "Get Maps in Browser". Your browser opens the download. The regional maps of Japan (from the Mapsforge project) are about 80 to 480 MB each; other countries are in the same list. A large map can take an hour or more to download.
+1. In the app, open the map data screen and tap "Get Maps in Browser". Your browser opens the download. The regional maps of Japan (from the Mapsforge project) are about 80 to 480 MB each; maps of other countries are picked from a list by continent and country. A large map can take an hour or more to download.
 2. When the download has finished, tap "Import" and pick the file (`.map`, or a `.zip` with one inside).
 
 - Use Wi-Fi, and keep the screen on until the download ends. Newer Android versions may stop a large download when the screen is off.
@@ -157,7 +160,10 @@ Java と Android の標準の部品（View）で書いていて、古い端末�
 - 移動の記録と、場所の保存（GPX）。
 - GPS が入らないときは、地図の上で「ここにいる」を手で決められます。
 - 広告・追跡なし。通信もしません（INTERNET の権限なし）。位置は端末の外へ出ません。
-- 英語と日本語。
+- 英語と日本語。端末の言語で決まり、設定で選ぶこともできます。
+- 地名は、地図にあれば端末の言語で出ます。ラテン文字の言語の端末では、ほかの文字の地名を英語の名前で出します。検索は、表示する名前と元の名前のどちらでも当たります。
+- 距離は km かマイル（端末の国で自動。設定で選べます）。
+- 国ごとの地図の一覧。
 
 > **災害のとき**は、必ず公式の避難情報（自治体の広報・ハザードマップなど）と一緒に使ってください。避難・水・病院の場所は OpenStreetMap の登録によります。載っていない所や、古い情報もあります。
 
@@ -173,7 +179,7 @@ Android 4.x では、PC や別のスマホで APK を保存してから、端末
 
 地図は入っていません。TrailPocket は通信しないので、自分では取りに行けません。
 
-1. アプリの地図データの画面で「ブラウザで地図を入手」を押すと、端末のブラウザで地図のページが開きます。日本の地方ごとの地図（Mapsforge のプロジェクトの物）は、1 つおよそ 80〜480 MB です。ほかの国の地図も同じ一覧から選べます。大きい地図は、落とすのに 1 時間以上かかることがあります。
+1. アプリの地図データの画面で「ブラウザで地図を入手」を押すと、端末のブラウザで地図のページが開きます。日本の地方ごとの地図（Mapsforge のプロジェクトの物）は、1 つおよそ 80〜480 MB です。ほかの国の地図は、大陸と国を選ぶ一覧から入手できます。大きい地図は、落とすのに 1 時間以上かかることがあります。
 2. 取り終わったら「取り込み」を押し、ファイル（`.map` か、中に `.map` のある `.zip`）を選びます。
 
 - Wi-Fi を使い、終わるまで画面をつけたままにしてください。新しい Android では、画面を消すと大きいダウンロードが止まることがあります。

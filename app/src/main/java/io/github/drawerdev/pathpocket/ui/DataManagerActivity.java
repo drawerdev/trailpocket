@@ -47,6 +47,7 @@ import io.github.drawerdev.pathpocket.compat.LocationAssist;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
+import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.data.FileImporter;
 import io.github.drawerdev.pathpocket.data.StorageLocator;
 import io.github.drawerdev.pathpocket.routing.BRouterClient;
@@ -79,7 +80,6 @@ public class DataManagerActivity extends Activity {
     public static final String URL_JAPAN_SHIKOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/shikoku.map";
     public static final String URL_MAPSFORGE_ORIGINAL = "https://download.mapsforge.org/";
     public static final String URL_DIRECT_JAPAN_POI = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/pois/asia/japan.poi";
-    public static final String URL_MAPSFORGE_ASIA = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/";
     public static final String URL_MAPSFORGE_MAPS = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/";
     public static final String URL_MAPSFORGE_POIS = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/pois/";
     public static final String URL_OPENANDROMAPS = "https://www.openandromaps.org/en/downloads";
@@ -131,6 +131,11 @@ public class DataManagerActivity extends Activity {
             this.centerLon = centerLon;
             this.hasCenter = hasCenter;
         }
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLanguage.wrap(newBase));
     }
 
     @Override
@@ -311,12 +316,16 @@ public class DataManagerActivity extends Activity {
                 .show();
     }
 
+    public static AlertDialog showCountryMapDialog(Activity activity) {
+        return CountryMapDialog.show(activity);
+    }
+
     public static AlertDialog showDownloadSourceDialog(final Activity activity) {
         final String[] labels = new String[] {
                 activity.getString(R.string.data_source_japan_regions),
+                activity.getString(R.string.data_source_countries),
                 activity.getString(R.string.data_source_direct_japan_map),
                 activity.getString(R.string.data_source_direct_japan_poi),
-                activity.getString(R.string.data_source_mapsforge_asia),
                 activity.getString(R.string.data_source_mapsforge_maps),
                 activity.getString(R.string.data_source_mapsforge_pois),
                 activity.getString(R.string.data_source_openandromaps),
@@ -331,11 +340,11 @@ public class DataManagerActivity extends Activity {
                         if (which == 0) {
                             showJapanRegionDownloadDialog(activity);
                         } else if (which == 1) {
-                            openExternalBrowser(activity, URL_DIRECT_JAPAN_MAP);
+                            showCountryMapDialog(activity);
                         } else if (which == 2) {
-                            openExternalBrowser(activity, URL_DIRECT_JAPAN_POI);
+                            openExternalBrowser(activity, URL_DIRECT_JAPAN_MAP);
                         } else if (which == 3) {
-                            openExternalBrowser(activity, URL_MAPSFORGE_ASIA);
+                            openExternalBrowser(activity, URL_DIRECT_JAPAN_POI);
                         } else if (which == 4) {
                             openExternalBrowser(activity, URL_MAPSFORGE_MAPS);
                         } else if (which == 5) {
@@ -489,8 +498,8 @@ public class DataManagerActivity extends Activity {
             String distStr = GeoMath.formatDistance(route.getTotalDistanceMeters(), ja);
             StringBuilder sb = new StringBuilder(getString(R.string.data_gpx_stats_fmt, distStr, pts));
             if (route.hasElevation()) {
-                sb.append(" • +").append(Math.round(route.getElevationGainMeters())).append("m");
-                sb.append("/-").append(Math.round(route.getElevationLossMeters())).append("m");
+                sb.append(" • +").append(GeoMath.formatElevation(route.getElevationGainMeters()));
+                sb.append("/-").append(GeoMath.formatElevation(route.getElevationLossMeters()));
             }
             long durMs = route.getDurationMillis();
             if (durMs >= 60000L) {

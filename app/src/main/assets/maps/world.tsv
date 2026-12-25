@@ -1,0 +1,425 @@
+africa/algeria.map	297	DZ	Algeria
+africa/angola.map	116	AO	Angola
+africa/benin.map	49	BJ	Benin
+africa/botswana.map	96	BW	Botswana
+africa/burkina-faso.map	88	BF	Burkina Faso
+africa/burundi.map	39	BI	Burundi
+africa/cameroon.map	261	CM	Cameroon
+africa/canary-islands.map	49		Canary Islands
+africa/cape-verde.map	11	CV	Cape Verde
+africa/central-african-republic.map	155	CF	Central African Republic
+africa/chad.map	159	TD	Chad
+africa/comores.map	5	KM	Comoros
+africa/congo-brazzaville.map	50	CG	Congo (Brazzaville)
+africa/congo-democratic-republic.map	483	CD	Democratic Republic of the Congo
+africa/djibouti.map	7	DJ	Djibouti
+africa/egypt.map	175	EG	Egypt
+africa/equatorial-guinea.map	13	GQ	Equatorial Guinea
+africa/eritrea.map	36	ER	Eritrea
+africa/ethiopia.map	169	ET	Ethiopia
+africa/gabon.map	40	GA	Gabon
+africa/ghana.map	110	GH	Ghana
+africa/guinea-bissau.map	12	GW	Guinea-Bissau
+africa/guinea.map	112	GN	Guinea
+africa/ivory-coast.map	86	CI	Ivory Coast
+africa/kenya.map	321	KE	Kenya
+africa/lesotho.map	91	LS	Lesotho
+africa/liberia.map	41	LR	Liberia
+africa/libya.map	116	LY	Libya
+africa/madagascar.map	373	MG	Madagascar
+africa/malawi.map	139	MW	Malawi
+africa/mali.map	207	ML	Mali
+africa/mauritania.map	57	MR	Mauritania
+africa/mauritius.map	26	MU	Mauritius
+africa/morocco.map	214	MA	Morocco
+africa/mozambique.map	267	MZ	Mozambique
+africa/namibia.map	84	NA	Namibia
+africa/niger.map	114	NE	Niger
+africa/nigeria.map	729	NG	Nigeria
+africa/rwanda.map	63	RW	Rwanda
+africa/saint-helena-ascension-and-tristan-da-cunha.map	65	SH	Saint Helena Ascension and Tristan da Cunha
+africa/sao-tome-and-principe.map	2	ST	Sao Tome and Principe
+africa/senegal-and-gambia.map	103		Senegal and Gambia
+africa/seychelles.map	16	SC	Seychelles
+africa/sierra-leone.map	40	SL	Sierra Leone
+africa/somalia.map	190	SO	Somalia
+africa/south-africa-and-lesotho.map	560		South Africa and Lesotho
+africa/south-sudan.map	159	SS	South Sudan
+africa/sudan.map	257	SD	Sudan
+africa/swaziland.map	27	SZ	Swaziland
+africa/tanzania.map	612	TZ	Tanzania
+africa/togo.map	59	TG	Togo
+africa/tunisia.map	67	TN	Tunisia
+africa/uganda.map	370	UG	Uganda
+africa/zambia.map	248	ZM	Zambia
+africa/zimbabwe.map	174	ZW	Zimbabwe
+asia/afghanistan.map	136	AF	Afghanistan
+asia/armenia.map	45	AM	Armenia
+asia/azerbaijan.map	54	AZ	Azerbaijan
+asia/bangladesh.map	400	BD	Bangladesh
+asia/bhutan.map	23	BT	Bhutan
+asia/cambodia.map	43	KH	Cambodia
+asia/china/anhui.map	52	CN	Anhui
+asia/china/beijing.map	34	CN	Beijing
+asia/china/chongqing.map	36	CN	Chongqing
+asia/china/fujian.map	48	CN	Fujian
+asia/china/gansu.map	104	CN	Gansu
+asia/china/guangdong.map	169	CN	Guangdong
+asia/china/guangxi.map	66	CN	Guangxi
+asia/china/guizhou.map	38	CN	Guizhou
+asia/china/hainan.map	19	CN	Hainan
+asia/china/hebei.map	127	CN	Hebei
+asia/china/heilongjiang.map	82	CN	Heilongjiang
+asia/china/henan.map	64	CN	Henan
+asia/china/hong-kong.map	28	CN	Hong Kong
+asia/china/hubei.map	64	CN	Hubei
+asia/china/hunan.map	58	CN	Hunan
+asia/china/inner-mongolia.map	171	CN	Inner Mongolia
+asia/china/jiangsu.map	94	CN	Jiangsu
+asia/china/jiangxi.map	57	CN	Jiangxi
+asia/china/jilin.map	46	CN	Jilin
+asia/china/liaoning.map	40	CN	Liaoning
+asia/china/macau.map	2	CN	Macau
+asia/china/ningxia.map	14	CN	Ningxia
+asia/china/qinghai.map	46	CN	Qinghai
+asia/china/shaanxi.map	118	CN	Shaanxi
+asia/china/shandong.map	86	CN	Shandong
+asia/china/shanghai.map	28	CN	Shanghai
+asia/china/shanxi.map	42	CN	Shanxi
+asia/china/sichuan.map	127	CN	Sichuan
+asia/china/tianjin.map	16	CN	Tianjin
+asia/china/tibet.map	100	CN	Tibet
+asia/china/xinjiang.map	134	CN	Xinjiang
+asia/china/yunnan.map	99	CN	Yunnan
+asia/china/zhejiang.map	96	CN	Zhejiang
+asia/cn/	0	CN	China
+asia/east-timor.map	18	TL	East Timor
+asia/gcc-states.map	313		GCC States
+asia/india.map	1536	IN	India
+asia/india/central-zone.map	316	IN	Central Zone
+asia/india/eastern-zone.map	212	IN	Eastern Zone
+asia/india/north-eastern-zone.map	117	IN	North Eastern Zone
+asia/india/northern-zone.map	208	IN	Northern Zone
+asia/india/southern-zone.map	520	IN	Southern Zone
+asia/india/western-zone.map	203	IN	Western Zone
+asia/indonesia.map	1741	ID	Indonesia
+asia/indonesia/java.map	880	ID	Java
+asia/indonesia/kalimantan.map	160	ID	Kalimantan
+asia/indonesia/maluku.map	50	ID	Maluku
+asia/indonesia/nusa-tenggara.map	175	ID	Nusa Tenggara
+asia/indonesia/papua.map	59	ID	Papua
+asia/indonesia/sulawesi.map	172	ID	Sulawesi
+asia/indonesia/sumatra.map	296	ID	Sumatra
+asia/iran.map	292	IR	Iran
+asia/iraq.map	100	IQ	Iraq
+asia/israel-and-palestine.map	88		Israel and Palestine
+asia/japan.map	1638	JP	Japan
+asia/japan/chubu.map	390	JP	Chubu
+asia/japan/chugoku.map	168	JP	Chugoku
+asia/japan/hokkaido.map	166	JP	Hokkaido
+asia/japan/kansai.map	287	JP	Kansai
+asia/japan/kanto.map	454	JP	Kanto
+asia/japan/kyushu.map	262	JP	Kyushu
+asia/japan/shikoku.map	72	JP	Shikoku
+asia/japan/tohoku.map	235	JP	Tohoku
+asia/jordan.map	29	JO	Jordan
+asia/kazakhstan.map	419	KZ	Kazakhstan
+asia/kyrgyzstan.map	90	KG	Kyrgyzstan
+asia/laos.map	59	LA	Laos
+asia/lebanon.map	42	LB	Lebanon
+asia/malaysia-singapore-brunei.map	217		Malaysia Singapore Brunei
+asia/maldives.map	6	MV	Maldives
+asia/mongolia.map	151	MN	Mongolia
+asia/myanmar.map	314	MM	Myanmar
+asia/nepal.map	378	NP	Nepal
+asia/north-korea.map	99	KP	North Korea
+asia/pakistan.map	189	PK	Pakistan
+asia/philippines.map	563	PH	Philippines
+asia/south-korea.map	262	KR	South Korea
+asia/sri-lanka.map	138	LK	Sri Lanka
+asia/syria.map	84	SY	Syria
+asia/taiwan.map	243	TW	Taiwan
+asia/tajikistan.map	50	TJ	Tajikistan
+asia/thailand.map	299	TH	Thailand
+asia/turkmenistan.map	57	TM	Turkmenistan
+asia/uzbekistan.map	155	UZ	Uzbekistan
+asia/vietnam.map	278	VN	Vietnam
+asia/yemen.map	60	YE	Yemen
+australia-oceania/american-oceania-1.map	11		American Oceania (part 1)
+australia-oceania/american-oceania-2.map	50		American Oceania (part 2)
+australia-oceania/american-oceania-3.map	26		American Oceania (part 3)
+australia-oceania/australia.map	1638	AU	Australia
+australia-oceania/cook-islands.map	33	CK	Cook Islands
+australia-oceania/fiji-1.map	6	FJ	Fiji (part 1)
+australia-oceania/fiji-2.map	28	FJ	Fiji (part 2)
+australia-oceania/fj/	0	FJ	Fiji
+australia-oceania/ile-de-clipperton.map	1		Clipperton Island
+australia-oceania/ki/	0	KI	Kiribati
+australia-oceania/kiribati-1.map	1	KI	Kiribati (part 1)
+australia-oceania/kiribati-2.map	87	KI	Kiribati (part 2)
+australia-oceania/kiribati-3.map	15	KI	Kiribati (part 3)
+australia-oceania/marshall-islands.map	39	MH	Marshall Islands
+australia-oceania/micronesia.map	53	FM	Micronesia
+australia-oceania/nauru.map	4	NR	Nauru
+australia-oceania/new-caledonia.map	48	NC	New Caledonia
+australia-oceania/new-zealand-1.map	397	NZ	New Zealand
+australia-oceania/niue.map	6	NU	Niue
+australia-oceania/palau.map	9	PW	Palau
+australia-oceania/papua-new-guinea.map	107	PG	Papua New Guinea
+australia-oceania/pitcairn-islands.map	22	PN	Pitcairn Islands
+australia-oceania/polynesie-francaise.map	99	PF	French Polynesia
+australia-oceania/samoa.map	6	WS	Samoa
+australia-oceania/solomon-islands.map	43	SB	Solomon Islands
+australia-oceania/tokelau.map	5	TK	Tokelau
+australia-oceania/tonga.map	14	TO	Tonga
+australia-oceania/tuvalu-1.map	3	TV	Tuvalu (part 1)
+australia-oceania/tuvalu-2.map	8	TV	Tuvalu (part 2)
+australia-oceania/tv/	0	TV	Tuvalu
+australia-oceania/vanuatu.map	20	VU	Vanuatu
+australia-oceania/wallis-et-futuna.map	6	WF	Wallis and Futuna
+central-america/bahamas.map	29	BS	Bahamas
+central-america/belize.map	22	BZ	Belize
+central-america/costa-rica.map	37	CR	Costa Rica
+central-america/cuba.map	64	CU	Cuba
+central-america/el-salvador.map	33	SV	El Salvador
+central-america/guatemala.map	129	GT	Guatemala
+central-america/haiti-and-domrep.map	77		Haiti and Dominican Republic
+central-america/honduras.map	77	HN	Honduras
+central-america/jamaica.map	37	JM	Jamaica
+central-america/nicaragua.map	57	NI	Nicaragua
+central-america/panama.map	38	PA	Panama
+europe/albania.map	44	AL	Albania
+europe/andorra.map	2	AD	Andorra
+europe/austria.map	528	AT	Austria
+europe/azores.map	24	PT	Azores
+europe/belarus.map	316	BY	Belarus
+europe/belgium.map	499	BE	Belgium
+europe/bosnia-herzegovina.map	154	BA	Bosnia and Herzegovina
+europe/bulgaria.map	154	BG	Bulgaria
+europe/croatia.map	170	HR	Croatia
+europe/cyprus.map	32	CY	Cyprus
+europe/czech-republic.map	578	CZ	Czech Republic
+europe/denmark.map	324	DK	Denmark
+europe/estonia.map	107	EE	Estonia
+europe/faroe-islands.map	8	FO	Faroe Islands
+europe/finland.map	720	FI	Finland
+europe/france.map	3379	FR	France
+europe/france/alsace.map	86	FR	Alsace
+europe/france/aquitaine.map	212	FR	Aquitaine
+europe/france/auvergne.map	115	FR	Auvergne
+europe/france/basse-normandie.map	104	FR	Basse-Normandie
+europe/france/bourgogne.map	153	FR	Bourgogne
+europe/france/bretagne.map	209	FR	Bretagne
+europe/france/centre.map	176	FR	Centre
+europe/france/champagne-ardenne.map	80	FR	Champagne-Ardenne
+europe/france/corse.map	26	FR	Corse
+europe/france/franche-comte.map	89	FR	Franche-Comté
+europe/france/guadeloupe.map	17	FR	Guadeloupe
+europe/france/guyane.map	16	FR	Guyane
+europe/france/haute-normandie.map	79	FR	Haute-Normandie
+europe/france/ile-de-france.map	201	FR	Île-de-France
+europe/france/languedoc-roussillon.map	179	FR	Languedoc-Roussillon
+europe/france/limousin.map	73	FR	Limousin
+europe/france/lorraine.map	123	FR	Lorraine
+europe/france/martinique.map	14	FR	Martinique
+europe/france/mayotte.map	7	FR	Mayotte
+europe/france/midi-pyrenees.map	249	FR	Midi-Pyrénées
+europe/france/nord-pas-de-calais.map	160	FR	Nord-Pas-de-Calais
+europe/france/pays-de-la-loire.map	239	FR	Pays de la Loire
+europe/france/picardie.map	106	FR	Picardie
+europe/france/poitou-charentes.map	147	FR	Poitou-Charentes
+europe/france/provence-alpes-cote-d-azur.map	234	FR	Provence-Alpes-Côte d'Azur
+europe/france/reunion.map	22	FR	Reunion
+europe/france/rhone-alpes.map	343	FR	Rhône-Alpes
+europe/gb/	0	GB	United Kingdom
+europe/georgia.map	89	GE	Georgia
+europe/germany.map	3072	DE	Germany
+europe/germany/baden-wuerttemberg.map	406	DE	Baden-Württemberg
+europe/germany/bayern.map	551	DE	Bavaria
+europe/germany/berlin.map	50	DE	Berlin
+europe/germany/brandenburg.map	188	DE	Brandenburg
+europe/germany/bremen.map	13	DE	Bremen
+europe/germany/hamburg.map	28	DE	Hamburg
+europe/germany/hessen.map	219	DE	Hesse
+europe/germany/mecklenburg-vorpommern.map	96	DE	Mecklenburg-Vorpommern
+europe/germany/niedersachsen.map	349	DE	Lower Saxony
+europe/germany/nordrhein-westfalen.map	586	DE	North Rhine-Westphalia
+europe/germany/rheinland-pfalz.map	183	DE	Rhineland-Palatinate
+europe/germany/saarland.map	35	DE	Saarland
+europe/germany/sachsen-anhalt.map	124	DE	Saxony-Anhalt
+europe/germany/sachsen.map	166	DE	Saxony
+europe/germany/schleswig-holstein.map	110	DE	Schleswig-Holstein
+europe/germany/thueringen.map	112	DE	Thuringia
+europe/great-britain.map	1536	GB	Great Britain
+europe/greece.map	256	GR	Greece
+europe/guernsey-jersey.map	3		Guernsey and Jersey
+europe/hungary.map	255	HU	Hungary
+europe/iceland.map	92	IS	Iceland
+europe/ireland-and-northern-ireland.map	323		Ireland and Northern Ireland
+europe/isle-of-man.map	5	IM	Isle of Man
+europe/italy.map	1638	IT	Italy
+europe/italy/centro.map	287	IT	Centre
+europe/italy/isole.map	176	IT	Islands
+europe/italy/nord-est.map	445	IT	Northeast
+europe/italy/nord-ovest.map	409	IT	Northwest
+europe/italy/sud.map	325	IT	South
+europe/kosovo.map	27	XK	Kosovo
+europe/latvia.map	105	LV	Latvia
+europe/liechtenstein.map	2	LI	Liechtenstein
+europe/lithuania.map	182	LT	Lithuania
+europe/luxembourg.map	32	LU	Luxembourg
+europe/macedonia.map	24	MK	Macedonia
+europe/malta.map	6	MT	Malta
+europe/moldova.map	83	MD	Moldova
+europe/monaco.map	1	MC	Monaco
+europe/montenegro.map	27	ME	Montenegro
+europe/netherlands.map	903	NL	Netherlands
+europe/netherlands/drenthe.map	41	NL	Drenthe
+europe/netherlands/flevoland.map	24	NL	Flevoland
+europe/netherlands/friesland.map	62	NL	Friesland
+europe/netherlands/gelderland.map	121	NL	Gelderland
+europe/netherlands/groningen.map	37	NL	Groningen
+europe/netherlands/limburg.map	63	NL	Limburg
+europe/netherlands/noord-brabant.map	135	NL	North Brabant
+europe/netherlands/noord-holland.map	124	NL	North Holland
+europe/netherlands/overijssel.map	75	NL	Overijssel
+europe/netherlands/utrecht.map	62	NL	Utrecht
+europe/netherlands/zeeland.map	30	NL	Zeeland
+europe/netherlands/zuid-holland.map	140	NL	South Holland
+europe/norway.map	1741	NO	Norway
+europe/poland.map	1536	PL	Poland
+europe/portugal.map	365	PT	Portugal
+europe/pt/	0	PT	Portugal
+europe/romania.map	287	RO	Romania
+europe/serbia.map	193	RS	Serbia
+europe/slovakia.map	226	SK	Slovakia
+europe/slovenia.map	228	SI	Slovenia
+europe/spain.map	1126	ES	Spain
+europe/spain/andalucia.map	172	ES	Andalucia
+europe/spain/aragon.map	81	ES	Aragon
+europe/spain/asturias.map	26	ES	Asturias
+europe/spain/cantabria.map	25	ES	Cantabria
+europe/spain/castilla-la-mancha.map	88	ES	Castilla-La Mancha
+europe/spain/castilla-y-leon.map	149	ES	Castilla y León
+europe/spain/cataluna.map	203	ES	Catalonia
+europe/spain/ceuta.map	1	ES	Ceuta
+europe/spain/extremadura.map	33	ES	Extremadura
+europe/spain/galicia.map	83	ES	Galicia
+europe/spain/islas-baleares.map	38	ES	Balearic Islands
+europe/spain/la-rioja.map	13	ES	La Rioja
+europe/spain/madrid.map	62	ES	Madrid
+europe/spain/melilla.map	1	ES	Melilla
+europe/spain/murcia.map	27	ES	Murcia
+europe/spain/navarra.map	30	ES	Navarra
+europe/spain/pais-vasco.map	53	ES	Basque Country
+europe/spain/valencia.map	111	ES	Valencia
+europe/sweden.map	792	SE	Sweden
+europe/switzerland.map	319	CH	Switzerland
+europe/turkey.map	586	TR	Turkey
+europe/ukraine.map	833	UA	Ukraine
+europe/united-kingdom/england.map	1126	GB	England
+europe/united-kingdom/scotland.map	276	GB	Scotland
+europe/united-kingdom/wales.map	111	GB	Wales
+north-america/ca/	0	CA	Canada
+north-america/canada/alberta.map	313	CA	Alberta
+north-america/canada/british-columbia.map	768	CA	British Columbia
+north-america/canada/manitoba.map	224	CA	Manitoba
+north-america/canada/new-brunswick.map	59	CA	New Brunswick
+north-america/canada/newfoundland-and-labrador.map	331	CA	Newfoundland and Labrador
+north-america/canada/northwest-territories.map	735	CA	Northwest Territories
+north-america/canada/nova-scotia.map	81	CA	Nova Scotia
+north-america/canada/nunavut.map	2048	CA	Nunavut
+north-america/canada/ontario.map	697	CA	Ontario
+north-america/canada/prince-edward-island.map	11	CA	Prince Edward Island
+north-america/canada/quebec.map	972	CA	Quebec
+north-america/canada/saskatchewan.map	136	CA	Saskatchewan
+north-america/canada/yukon.map	139	CA	Yukon
+north-america/greenland.map	1536	GL	Greenland
+north-america/mexico.map	686	MX	Mexico
+north-america/us-midwest.map	1638	US	US Midwest
+north-america/us-northeast.map	1126	US	US Northeast
+north-america/us-south.map	2867	US	US South
+north-america/us-west.map	2150	US	US West
+north-america/us/	0	US	United States
+north-america/us/alabama.map	123	US	Alabama
+north-america/us/alaska-1.map	590	US	Alaska
+north-america/us/arizona.map	241	US	Arizona
+north-america/us/arkansas.map	77	US	Arkansas
+north-america/us/california.map	855	US	California
+north-america/us/colorado.map	262	US	Colorado
+north-america/us/connecticut.map	133	US	Connecticut
+north-america/us/delaware.map	17	US	Delaware
+north-america/us/district-of-columbia.map	12	US	District of Columbia
+north-america/us/florida.map	637	US	Florida
+north-america/us/georgia.map	253	US	Georgia
+north-america/us/hawaii.map	80	US	Hawaii
+north-america/us/idaho.map	100	US	Idaho
+north-america/us/illinois.map	273	US	Illinois
+north-america/us/indiana.map	159	US	Indiana
+north-america/us/iowa.map	102	US	Iowa
+north-america/us/kansas.map	97	US	Kansas
+north-america/us/kentucky.map	107	US	Kentucky
+north-america/us/louisiana.map	111	US	Louisiana
+north-america/us/maine.map	72	US	Maine
+north-america/us/maryland.map	156	US	Maryland
+north-america/us/massachusetts.map	192	US	Massachusetts
+north-america/us/michigan.map	260	US	Michigan
+north-america/us/minnesota.map	213	US	Minnesota
+north-america/us/mississippi.map	63	US	Mississippi
+north-america/us/missouri.map	153	US	Missouri
+north-america/us/montana.map	94	US	Montana
+north-america/us/nebraska.map	82	US	Nebraska
+north-america/us/nevada.map	103	US	Nevada
+north-america/us/new-hampshire.map	51	US	New Hampshire
+north-america/us/new-jersey.map	120	US	New Jersey
+north-america/us/new-mexico.map	108	US	New Mexico
+north-america/us/new-york.map	360	US	New York
+north-america/us/north-carolina.map	303	US	North Carolina
+north-america/us/north-dakota.map	79	US	North Dakota
+north-america/us/ohio.map	256	US	Ohio
+north-america/us/oklahoma.map	116	US	Oklahoma
+north-america/us/oregon.map	188	US	Oregon
+north-america/us/pennsylvania.map	258	US	Pennsylvania
+north-america/us/puerto-rico.map	65	US	Puerto Rico
+north-america/us/rhode-island.map	34	US	Rhode Island
+north-america/us/south-carolina.map	120	US	South Carolina
+north-america/us/south-dakota.map	46	US	South Dakota
+north-america/us/tennessee.map	142	US	Tennessee
+north-america/us/texas.map	569	US	Texas
+north-america/us/us-virgin-islands.map	3	US	US Virgin Islands
+north-america/us/utah.map	124	US	Utah
+north-america/us/vermont.map	33	US	Vermont
+north-america/us/virginia.map	287	US	Virginia
+north-america/us/washington.map	281	US	Washington
+north-america/us/west-virginia.map	90	US	West Virginia
+north-america/us/wisconsin.map	225	US	Wisconsin
+north-america/us/wyoming.map	84	US	Wyoming
+russia/central-fed-district.map	790	RU	Central Federal District
+russia/crimean-fed-district.map	35		Crimea
+russia/far-eastern-fed-district-2.map	1536	RU	Far Eastern Federal District
+russia/kaliningrad.map	28	RU	Kaliningrad
+russia/north-caucasus-fed-district.map	141	RU	North Caucasus Federal District
+russia/northwestern-fed-district.map	1331	RU	Northwestern Federal District
+russia/ru/	0	RU	Russia
+russia/siberian-fed-district.map	1741	RU	Siberian Federal District
+russia/south-fed-district.map	317	RU	Southern Federal District
+russia/ural-fed-district.map	633	RU	Ural Federal District
+russia/volga-fed-district.map	804	RU	Volga Federal District
+south-america/argentina.map	542	AR	Argentina
+south-america/bolivia.map	171	BO	Bolivia
+south-america/brazil.map	2150	BR	Brazil
+south-america/brazil/centro-oeste.map	234	BR	Centro Oeste
+south-america/brazil/nordeste.map	442	BR	Nordeste
+south-america/brazil/norte.map	284	BR	Norte
+south-america/brazil/sudeste.map	768	BR	Sudeste
+south-america/brazil/sul.map	387	BR	Sul
+south-america/chile.map	651	CL	Chile
+south-america/colombia.map	331	CO	Colombia
+south-america/ecuador.map	125	EC	Ecuador
+south-america/guyana.map	23	GY	Guyana
+south-america/paraguay.map	146	PY	Paraguay
+south-america/peru.map	289	PE	Peru
+south-america/suriname.map	28	SR	Suriname
+south-america/uruguay.map	45	UY	Uruguay
+south-america/venezuela.map	152	VE	Venezuela
+world/world.map	3		World

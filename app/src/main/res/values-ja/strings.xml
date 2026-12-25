@@ -142,7 +142,6 @@
     <string name="japan_region_all_nationwide">日本全国一括（japan.map • 約1.8GB）</string>
     <string name="data_source_direct_japan_map">日本全国一括マップ (japan.map • 約1.8GB)</string>
     <string name="data_source_direct_japan_poi">🔍 【任意・検索強化】日本の施設検索DB (japan.poi • 約540MB)</string>
-    <string name="data_source_mapsforge_asia">アジア各国の地図フォルダ (Mapsforge asia/)</string>
     <string name="data_source_mapsforge_maps">Mapsforge v5 地図 (.map)</string>
     <string name="data_source_mapsforge_pois">Mapsforge POI検索データ (.poi)</string>
     <string name="data_source_openandromaps">OpenAndroMaps (.map)</string>
@@ -324,4 +323,28 @@
     <string name="about_license_heading">ライセンス</string>
     <string name="about_license_text">GPL-3.0-or-later。ソースは GitHub にあります: github.com/drawerdev/trailpocket</string>
     <string name="about_license_parts">mapsforge 0.25.0（LGPL-3.0）を使っています。地図は © OpenStreetMap contributors（ODbL 1.0）。</string>
+    <string name="data_source_countries">ほかの国の地図（国ごとの一覧）</string>
+    <string name="country_maps_title">国を選んで地図を入手</string>
+    <string name="country_maps_whole">全体</string>
+    <string name="country_maps_size_fmt">%1$s（%2$d MB）</string>
+    <string name="country_maps_unreadable">地図の一覧を読めませんでした。</string>
+    <string name="continent_africa">アフリカ</string>
+    <string name="continent_asia">アジア</string>
+    <string name="continent_oceania">オーストラリア・オセアニア</string>
+    <string name="continent_central_america">中央アメリカ</string>
+    <string name="continent_europe">ヨーロッパ</string>
+    <string name="continent_north_america">北アメリカ</string>
+    <string name="continent_russia">ロシア</string>
+    <string name="continent_south_america">南アメリカ</string>
+    <string name="continent_world">世界</string>
+    <string name="pref_language_auto">自動（端末の言語）</string>
+    <string name="onboard_unit_km">距離は km です。設定で変えられます。</string>
+    <string name="onboard_unit_mi">距離はマイルです。設定で変えられます。</string>
+    <string name="pref_distance_unit_title">距離の単位</string>
+    <string name="pref_distance_unit_auto">自動（端末の国に合わせる）</string>
+    <string name="pref_distance_unit_km">km</string>
+    <string name="pref_distance_unit_mi">マイル</string>
+    <string name="location_banner_network_meanwhile_ft">今の位置は Wi-Fi などから出しています（±%1$d ft ほど）。</string>
+    <string name="location_banner_rough_ft">おおよその位置です（±%1$d ft ほど）。</string>
+    <string name="search_in_progress_scope_mi">周辺（半径 1〜6 マイル）を検索中…</string>
 </resources>

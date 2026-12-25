@@ -3,6 +3,7 @@ package io.github.drawerdev.pathpocket.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.UiButtonSize;
 
 public final class AppPrefs {
@@ -23,12 +24,39 @@ public final class AppPrefs {
     private static final String KEY_MODE = "travel_mode";
     private static final String KEY_SPOTLIGHT_PROFILE = "spotlight_profile";
     private static final String KEY_BUTTON_SIZE = "button_size";
+    private static final String KEY_DISTANCE_UNIT = "distance_unit";
+    private static final String KEY_LANGUAGE = "app_language";
 
     private AppPrefs() {
     }
 
     private static SharedPreferences prefs(Context context) {
-        return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        // There is no application context yet while the Application attaches its base context.
+        Context app = context.getApplicationContext();
+        return (app != null ? app : context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    public static String getLanguage(Context context) {
+        return prefs(context).getString(KEY_LANGUAGE, AppLanguage.AUTO);
+    }
+
+    public static void setLanguage(Context context, String language) {
+        prefs(context).edit().putString(KEY_LANGUAGE, language).apply();
+    }
+
+    public static String getDistanceUnit(Context context) {
+        return prefs(context).getString(KEY_DISTANCE_UNIT, GeoMath.UNIT_AUTO);
+    }
+
+    public static void setDistanceUnit(Context context, String unit) {
+        prefs(context).edit().putString(KEY_DISTANCE_UNIT, unit).apply();
+        applyDistanceUnit(context);
+    }
+
+    /** Tells the formatter which unit to use, from the setting and the device's country. */
+    public static void applyDistanceUnit(Context context) {
+        GeoMath.setImperial(GeoMath.useMiles(
+                getDistanceUnit(context), AppLanguage.deviceCountry()));
     }
 
     public static boolean isVoiceGuidanceEnabled(Context context) {

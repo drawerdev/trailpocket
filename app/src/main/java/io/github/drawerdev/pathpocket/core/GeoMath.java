@@ -190,6 +190,76 @@ public final class GeoMath {
         return minDistance;
     }
 
+    public static final String UNIT_AUTO = "auto";
+    public static final String UNIT_KM = "km";
+    public static final String UNIT_MILES = "mi";
+    private static final double METERS_PER_MILE = 1609.344;
+    private static final double FEET_PER_METER = 3.28084;
+
+    private static volatile boolean imperial;
+
+    /** Whether distances are shown in miles and feet. */
+    public static boolean useMiles(String unit, String country) {
+        if (UNIT_MILES.equals(unit)) {
+            return true;
+        }
+        if (UNIT_KM.equals(unit)) {
+            return false;
+        }
+        return "US".equals(country) || "GB".equals(country) || "LR".equals(country);
+    }
+
+    public static void setImperial(boolean value) {
+        imperial = value;
+    }
+
+    public static boolean isImperial() {
+        return imperial;
+    }
+
+    /** Below 0.1 mile: feet in tens; below 10 miles: one decimal. */
+    private static String formatImperial(double meters) {
+        double miles = meters / METERS_PER_MILE;
+        if (miles < 0.1) {
+            return feetInTens(meters) + " ft";
+        }
+        if (miles >= 9.95) {
+            return Math.round(miles) + " mi";
+        }
+        return String.format(Locale.ROOT, "%.1f mi", miles);
+    }
+
+    private static long feetInTens(double meters) {
+        return Math.round(meters * FEET_PER_METER / 10.0) * 10L;
+    }
+
+    /** As {@link #formatDistance} in miles, with the units spelled out for a voice. */
+    public static String formatSpokenDistance(double meters, boolean japanese) {
+        double safe = !isFinite(meters) || meters < 0.0 ? 0.0 : meters;
+        double miles = safe / METERS_PER_MILE;
+        if (miles < 0.1) {
+            return feetInTens(safe) + (japanese ? " フィート" : " feet");
+        }
+        String number = miles >= 9.95 ? Long.toString(Math.round(miles))
+                : String.format(Locale.ROOT, "%.1f", miles);
+        if (number.endsWith(".0")) {
+            number = number.substring(0, number.length() - 2);
+        }
+        if (japanese) {
+            return number + " マイル";
+        }
+        return number + ("1".equals(number) ? " mile" : " miles");
+    }
+
+    /** A height: "38m", or "125 ft" with miles. */
+    public static String formatElevation(double meters) {
+        return imperial ? feet(meters) + " ft" : Math.round(meters) + "m";
+    }
+
+    public static long feet(double meters) {
+        return Math.round(meters * FEET_PER_METER);
+    }
+
     /**
      * Formats a distance in meters as a concise human-readable string (e.g. {@code "120 m"}, {@code "1.4 km"}).
      *
@@ -198,6 +268,9 @@ public final class GeoMath {
      * @return formatted distance string
      */
     public static String formatDistance(double meters, boolean japanese) {
+        if (imperial) {
+            return formatImperial(!isFinite(meters) || meters < 0.0 ? 0.0 : meters);
+        }
         if (!isFinite(meters) || meters < 0.0) {
             return "0 m";
         }

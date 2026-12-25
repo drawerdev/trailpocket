@@ -471,7 +471,10 @@ public final class NavigationEngine {
         if (stage == 2) {
             return tp.promptNow(action, japanese);
         }
-        String distText = tp.formatDistance(distMeters, japanese);
+        // A voice reads "ft" and "mi" badly, so miles are spelled out.
+        String distText = GeoMath.isImperial()
+                ? GeoMath.formatSpokenDistance(distMeters, japanese)
+                : tp.formatDistance(distMeters, japanese);
         return tp.promptIn(distText, action, japanese);
     }
 

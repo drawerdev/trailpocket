@@ -52,7 +52,7 @@
     <string name="route_recalculating">Recalculating…</string>
     <string name="route_builtin_failed">No road route found in the map; showing a straight-line guide.</string>
     <string name="route_builtin_memory">Too far to route with this device\'s memory; showing a straight-line guide.</string>
-    <string name="route_too_far_warning">Distance exceeds 80 km; offline routing may time out.</string>
+    <string name="route_too_far_warning">Distance exceeds 80 km (50 mi); offline routing may time out.</string>
     <string name="route_too_large_error">Route is too large for IPC. Try a closer destination.</string>
     <string name="route_error_detail">Routing failed: %1$s</string>
     <string name="reroute_failed_toast">Reroute failed: %1$s</string>
@@ -145,7 +145,6 @@
     <string name="japan_region_all_nationwide">All Japan Nationwide (japan.map • ~1.8 GB)</string>
     <string name="data_source_direct_japan_map">Japan Nationwide Map (japan.map • ~1.8 GB)</string>
     <string name="data_source_direct_japan_poi">[Optional] Japan Fast Search DB (japan.poi • ~540 MB)</string>
-    <string name="data_source_mapsforge_asia">Mapsforge Asia Maps Folder (asia/)</string>
     <string name="data_source_mapsforge_maps">Mapsforge v5 Maps (.map)</string>
     <string name="data_source_mapsforge_pois">Mapsforge POI Databases (.poi)</string>
     <string name="data_source_openandromaps">OpenAndroMaps (.map)</string>
@@ -155,11 +154,11 @@
     <string name="data_importing_progress_fmt">Importing %1$s… (%2$d / %3$d MB • %4$d%%)</string>
     <string name="data_importing_progress_indet_fmt">Importing %1$s… (%2$d MB)</string>
     <string name="data_step_brouter_builtin">[OK] 3. Routing: Built-in .map router ready (BRouter + %1$s optional for long range)</string>
-    <string name="data_brouter_status_builtin">Routing: Built-in .map router active (install BRouter app for >25 km &amp; elevation)</string>
+    <string name="data_brouter_status_builtin">Routing: Built-in .map router active (install BRouter app for >25 km (16 mi) &amp; elevation)</string>
     <string name="onboard_title">Offline Map Setup (2 Steps)</string>
     <string name="onboard_desc">TrailPocket works 100%% offline with zero internet access. Follow these 2 steps to enable maps, search, and turn-by-turn routing:</string>
     <string name="onboard_step1_title">Step 1: Download a Map in Browser</string>
-    <string name="onboard_btn_dl_japan">Download Japan Map by Region (Lightweight)</string>
+    <string name="onboard_btn_dl_japan">Choose a map by country</string>
     <string name="onboard_btn_dl_other">Other Regions &amp; POI Search DB (.poi)…</string>
     <string name="onboard_step2_title">Step 2: Import Downloaded File</string>
     <string name="onboard_step2_hint">Once your browser finishes downloading, tap below and select the .map, .poi, or .zip file from your Downloads folder.</string>
@@ -330,4 +329,31 @@
     <string name="about_license_heading">License</string>
     <string name="about_license_text">GPL-3.0-or-later. The source code is on GitHub: github.com/drawerdev/trailpocket</string>
     <string name="about_license_parts">Uses mapsforge 0.25.0 (LGPL-3.0). Maps © OpenStreetMap contributors (ODbL 1.0).</string>
+    <string name="data_source_countries">Maps of other countries (by country)</string>
+    <string name="country_maps_title">Choose a map by country</string>
+    <string name="country_maps_whole">Whole country</string>
+    <string name="country_maps_size_fmt">%1$s (%2$d MB)</string>
+    <string name="country_maps_unreadable">Could not read the list of maps.</string>
+    <string name="continent_africa">Africa</string>
+    <string name="continent_asia">Asia</string>
+    <string name="continent_oceania">Australia and Oceania</string>
+    <string name="continent_central_america">Central America</string>
+    <string name="continent_europe">Europe</string>
+    <string name="continent_north_america">North America</string>
+    <string name="continent_russia">Russia</string>
+    <string name="continent_south_america">South America</string>
+    <string name="continent_world">World</string>
+    <string name="pref_language_title" translatable="false">言語 / Language</string>
+    <string name="pref_language_auto">Automatic (the device\'s language)</string>
+    <string name="pref_language_ja" translatable="false">日本語</string>
+    <string name="pref_language_en" translatable="false">English</string>
+    <string name="onboard_unit_km">Distances are in kilometres. You can change this in Settings.</string>
+    <string name="onboard_unit_mi">Distances are in miles. You can change this in Settings.</string>
+    <string name="pref_distance_unit_title">Distance units</string>
+    <string name="pref_distance_unit_auto">Automatic (by the device\'s country)</string>
+    <string name="pref_distance_unit_km">Kilometres</string>
+    <string name="pref_distance_unit_mi">Miles</string>
+    <string name="location_banner_network_meanwhile_ft">Until then the marker comes from Wi-Fi and the like (about ±%1$d ft).</string>
+    <string name="location_banner_rough_ft">Rough location (about ±%1$d ft).</string>
+    <string name="search_in_progress_scope_mi">Searching nearby (1–6 mi radius)…</string>
 </resources>

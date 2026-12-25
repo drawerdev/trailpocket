@@ -20,6 +20,8 @@ public final class OsmPoiFormatter {
         public final String localizedCategory;
         public final int priorityBias;
         public final boolean synthesizedName;
+        /** The name in the place's own language where it differs from the one shown, else "". */
+        public final String originalName;
 
         public PoiSummary(
                 String displayName,
@@ -27,6 +29,17 @@ public final class OsmPoiFormatter {
                 String localizedCategory,
                 int priorityBias,
                 boolean synthesizedName) {
+            this(displayName, badges, localizedCategory, priorityBias, synthesizedName, "");
+        }
+
+        PoiSummary(
+                String displayName,
+                String badges,
+                String localizedCategory,
+                int priorityBias,
+                boolean synthesizedName,
+                String originalName) {
+            this.originalName = originalName != null ? originalName : "";
             this.displayName = displayName != null ? displayName : "";
             this.badges = badges != null ? badges : "";
             this.localizedCategory = localizedCategory != null ? localizedCategory : "";
@@ -34,6 +47,9 @@ public final class OsmPoiFormatter {
             this.synthesizedName = synthesizedName;
         }
     }
+
+    /** Tag under which a map reader puts the original name when another one is shown. */
+    public static final String ORIGINAL_NAME = "pp:original_name";
 
     private static final Map<String, String[]> TAG_LABELS = buildTagLabels();
 
@@ -280,7 +296,14 @@ public final class OsmPoiFormatter {
             finalName = "";
         }
 
-        return new PoiSummary(finalName, badges, locCategory, bias, synthesized);
+        String original = val(tags, ORIGINAL_NAME);
+        if (original.isEmpty()) {
+            original = val(tags, "name");
+        }
+        if (synthesized || finalName.isEmpty() || original.equals(finalName)) {
+            original = "";
+        }
+        return new PoiSummary(finalName, badges, locCategory, bias, synthesized, original);
     }
 
     public static String extractPreferredName(Map<String, String> tags, boolean preferJapanese) {
@@ -301,6 +324,16 @@ public final class OsmPoiFormatter {
             if (!nameEn.isEmpty()) return nameEn;
             if (!intName.isEmpty()) return intName;
         } else {
+            String language = Locale.getDefault().getLanguage();
+            if (!"ja".equals(language) && !language.isEmpty()) {
+                String own = val(tags, "name:" + language);
+                if (!own.isEmpty()) return own;
+                if (!nameDefault.isEmpty() && !nameEn.isEmpty()) {
+                    // The same choice as for map names.
+                    return PlainNameMapFile.localizedName(
+                            nameDefault + "\ren\b" + nameEn, language);
+                }
+            }
             if (!nameDefault.isEmpty()) return nameDefault;
             if (!nameEn.isEmpty()) return nameEn;
             if (!intName.isEmpty()) return intName;
@@ -449,7 +482,7 @@ public final class OsmPoiFormatter {
             try {
                 double eleVal = Double.parseDouble(ele);
                 if (!Double.isNaN(eleVal) && !Double.isInfinite(eleVal)) {
-                    appendBadge(sb, "[" + Math.round(eleVal) + "m]");
+                    appendBadge(sb, "[" + GeoMath.formatElevation(eleVal) + "]");
                 }
             } catch (NumberFormatException ignored) {
             }

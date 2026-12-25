@@ -43,6 +43,25 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/pref_language_title"
+            android:textColor="@color/pp_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <RadioGroup
+            android:id="@+id/rg_language"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+            <RadioButton android:id="@+id/rb_language_auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_language_auto" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_language_ja" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_language_ja" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_language_en" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_language_en" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+        </RadioGroup>
+
         <CheckBox
             android:id="@+id/chk_voice_guidance"
             android:layout_width="match_parent"
@@ -110,6 +129,25 @@
             <RadioButton android:id="@+id/rb_button_size_compact" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_compact" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
             <RadioButton android:id="@+id/rb_button_size_standard" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_standard" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
             <RadioButton android:id="@+id/rb_button_size_large" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_button_size_large" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/pref_distance_unit_title"
+            android:textColor="@color/pp_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+        <RadioGroup
+            android:id="@+id/rg_distance_unit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+            <RadioButton android:id="@+id/rb_unit_auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_distance_unit_auto" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_unit_km" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_distance_unit_km" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
+            <RadioButton android:id="@+id/rb_unit_mi" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pref_distance_unit_mi" android:textColor="@color/pp_text_primary" android:textSize="13sp" />
         </RadioGroup>
 
         <CheckBox

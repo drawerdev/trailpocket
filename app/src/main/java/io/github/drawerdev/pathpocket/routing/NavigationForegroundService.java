@@ -14,6 +14,7 @@ import io.github.drawerdev.pathpocket.compat.Api23Permission;
 import io.github.drawerdev.pathpocket.compat.Api26Notification;
 import io.github.drawerdev.pathpocket.compat.Api34ForegroundLocation;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
+import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.ui.MainActivity;
 
 public class NavigationForegroundService extends Service {
@@ -65,6 +66,11 @@ public class NavigationForegroundService extends Service {
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppLanguage.wrap(newBase));
+    }
+
+    @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!hasLocationPermission(this)) {
             running = false;
@@ -73,9 +79,10 @@ public class NavigationForegroundService extends Service {
         }
         String text = intent != null ? intent.getStringExtra(EXTRA_TEXT) : null;
         if (text == null || text.length() == 0) {
-            text = getString(R.string.nav_notif_text);
+            text = getApplicationContext().getString(R.string.nav_notif_text);
         }
-        Notification notification = buildNotification(this, text);
+        // The application context, not this: the language may change while the service runs.
+        Notification notification = buildNotification(getApplicationContext(), text);
         try {
             if (ApiCompat.isAtLeast(34)) {
                 Api34ForegroundLocation.startForegroundLocation(this, NOTIFICATION_ID, notification);
