@@ -36,6 +36,7 @@ import io.github.drawerdev.pathpocket.compat.Api31LocationRequest;
 import io.github.drawerdev.pathpocket.compat.SatelliteStatus;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
+import io.github.drawerdev.pathpocket.core.Cancellation;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
 import io.github.drawerdev.pathpocket.core.FixSelector;
@@ -119,9 +120,11 @@ public final class NavigationSession {
     private boolean previewDirectRoute;
     private boolean previewImportedGpx;
     private boolean routeCalculating;
-    private int routeGeneration;
+    /** Written under the lock; read without it by the routing thread to drop stale work. */
+    private volatile int routeGeneration;
     private int routeVersion;
     private boolean rerouteInProgress;
+    private int rerouteTicket;
 
     private boolean followLocation = true;
     private boolean headingUp;
@@ -743,6 +746,10 @@ public final class NavigationSession {
         routingExecutor.execute(new Runnable() {
             @Override
             public void run() {
+                Cancellation stale = staleRouteCheck(gen);
+                if (stale.isCancelled()) {
+                    return;
+                }
                 boolean brouterInstalled = BRouterClient.isBRouterInstalled(appContext);
                 BRouterClient.RouteResult result = null;
                 String parseError = null;
@@ -762,8 +769,14 @@ public final class NavigationSession {
                     }
                 }
 
+                if (stale.isCancelled()) {
+                    return;
+                }
                 MapFileRouter.Result builtin = MapFileRouter.calculateRoute(
-                        appContext, startLat, startLon, destLat, destLon, mode, fast);
+                        appContext, startLat, startLon, destLat, destLon, mode, fast, stale);
+                if (builtin.cancelled) {
+                    return;
+                }
                 if (builtin.hasRoute()) {
                     onRouteCalcSuccess(gen, builtin.route, false, false, null, false);
                     return;
@@ -788,6 +801,15 @@ public final class NavigationSession {
                 onRouteCalcSuccess(gen, null, true, false, err, tooLarge);
             }
         });
+    }
+
+    private Cancellation staleRouteCheck(final int gen) {
+        return new Cancellation() {
+            @Override
+            public boolean isCancelled() {
+                return gen != routeGeneration;
+            }
+        };
     }
 
     private void onRouteCalcSuccess(
@@ -829,9 +851,18 @@ public final class NavigationSession {
             final String mode
     ) {
         final boolean fast = AppPrefs.isFastRoute(appContext);
+        final int ticket;
+        synchronized (this) {
+            ticket = ++rerouteTicket;
+        }
         routingExecutor.execute(new Runnable() {
             @Override
             public void run() {
+                Cancellation stale = staleRouteCheck(expectedGen);
+                if (stale.isCancelled()) {
+                    finishReroute(null, null);
+                    return;
+                }
                 boolean brouterInstalled = BRouterClient.isBRouterInstalled(appContext);
                 BRouterClient.RouteResult result = null;
                 GpxCodec.GpxRoute parsedTmp = null;
@@ -853,7 +884,11 @@ public final class NavigationSession {
                 boolean builtinMemoryLimited = false;
                 if (parsedTmp == null) {
                     MapFileRouter.Result builtin = MapFileRouter.calculateRoute(
-                            appContext, lat, lon, destLat, destLon, mode, fast);
+                            appContext, lat, lon, destLat, destLon, mode, fast, stale);
+                    if (builtin.cancelled) {
+                        finishReroute(null, null);
+                        return;
+                    }
                     if (builtin.hasRoute()) {
                         parsedTmp = builtin.route;
                     }
@@ -869,15 +904,20 @@ public final class NavigationSession {
                                 ? R.string.route_builtin_memory : R.string.route_builtin_failed);
                     }
                 }
-                final GpxCodec.GpxRoute parsed = parsedTmp;
-                final String err = errTmp != null ? errTmp : appContext.getString(R.string.route_failed_fallback);
+                finishReroute(parsedTmp,
+                        errTmp != null ? errTmp : appContext.getString(R.string.route_failed_fallback));
+            }
 
+            private void finishReroute(final GpxCodec.GpxRoute parsed, final String err) {
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
                         UiListener listener;
                         synchronized (NavigationSession.this) {
-                            rerouteInProgress = false;
+                            // A newer reroute owns the flag (navigation was restarted).
+                            if (ticket == rerouteTicket) {
+                                rerouteInProgress = false;
+                            }
                             if (!engine.isActive() || expectedGen != routeGeneration) {
                                 return;
                             }

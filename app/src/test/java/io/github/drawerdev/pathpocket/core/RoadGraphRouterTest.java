@@ -3,10 +3,12 @@ package io.github.drawerdev.pathpocket.core;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -229,5 +231,76 @@ public class RoadGraphRouterTest {
         assertNotNull("Expected fallback from isolated island to reachable main network", route);
         assertTrue("Expected route distance along Main Park St, got " + route.getTotalDistanceMeters(),
                 route.getTotalDistanceMeters() > 580.0 && route.getTotalDistanceMeters() < 750.0);
+    }
+
+    @Test
+    public void route_returnsNullWhenAlreadyCancelled() {
+        CountingCancellation cancel = new CountingCancellation(1);
+        assertNull(RoadGraphRouter.route(
+                longChain(), 35.0000, 135.0000, 35.3000, 135.0000, "foot", false, cancel));
+        assertEquals(1, cancel.calls);
+    }
+
+    @Test
+    public void route_stopsAtTheFirstPollThatReportsCancelled() {
+        List<RoadGraphRouter.RoadWay> ways = longChain();
+        CountingCancellation never = new CountingCancellation(Integer.MAX_VALUE);
+        assertNotNull(RoadGraphRouter.route(
+                ways, 35.0000, 135.0000, 35.3000, 135.0000, "foot", false, never));
+        // 3000 ways are polled 12 times in each graph pass, the rest comes from A*.
+        assertTrue("A* must poll too, got " + never.calls, never.calls > 25);
+        for (int k = 1; k <= never.calls; k++) {
+            CountingCancellation cancel = new CountingCancellation(k);
+            assertNull(RoadGraphRouter.route(
+                    ways, 35.0000, 135.0000, 35.3000, 135.0000, "foot", false, cancel));
+            assertEquals(k, cancel.calls);
+        }
+    }
+
+    @Test
+    public void route_withoutCancellationMatchesSevenArgumentForm() {
+        List<RoadGraphRouter.RoadWay> ways = longChain();
+        GpxCodec.GpxRoute plain = RoadGraphRouter.route(
+                ways, 35.0000, 135.0000, 35.3000, 135.0000, "foot", false);
+        assertNotNull(plain);
+        Cancellation[] variants = { null, new CountingCancellation(Integer.MAX_VALUE) };
+        for (Cancellation variant : variants) {
+            GpxCodec.GpxRoute other = RoadGraphRouter.route(
+                    ways, 35.0000, 135.0000, 35.3000, 135.0000, "foot", false, variant);
+            assertNotNull(other);
+            assertEquals(plain.getTotalDistanceMeters(), other.getTotalDistanceMeters(), 0.0);
+            assertEquals(plain.getTurnCues().size(), other.getTurnCues().size());
+            assertEquals(plain.getTrackPoints().size(), other.getTrackPoints().size());
+            for (int i = 0; i < plain.getTrackPoints().size(); i++) {
+                assertArrayEquals(
+                        plain.getTrackPoints().get(i), other.getTrackPoints().get(i), 0.0);
+            }
+        }
+    }
+
+    /** 3000 short ways in a straight line, so every joint is a graph node. */
+    private static List<RoadGraphRouter.RoadWay> longChain() {
+        List<RoadGraphRouter.RoadWay> ways = new ArrayList<RoadGraphRouter.RoadWay>();
+        for (int i = 0; i < 3000; i++) {
+            ways.add(new RoadGraphRouter.RoadWay(
+                    new double[] { 35.0 + i * 0.0001, 135.0, 35.0 + (i + 1) * 0.0001, 135.0 },
+                    "residential", "Long Rd", null, null, null, null));
+        }
+        return ways;
+    }
+
+    /** Reports cancelled from the given poll on, and counts the polls. */
+    private static final class CountingCancellation implements Cancellation {
+        private final int cancelFrom;
+        int calls;
+
+        CountingCancellation(int cancelFrom) {
+            this.cancelFrom = cancelFrom;
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return ++calls >= cancelFrom;
+        }
     }
 }

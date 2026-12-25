@@ -157,6 +157,15 @@ public final class MapCanvasController {
         return maxHeapMb <= LOW_MEMORY_CLASS_MB ? (byte) 11 : (byte) 3;
     }
 
+    /**
+     * How many tiles may be drawn ahead of need. Asking for more than the cache holds evicts tiles
+     * that the next redraw asks for again, so the map would keep drawing while nobody touches it
+     * (seen on a 1200x1920 tablet: three cores busy without end).
+     */
+    static int prefetchRoom(int cacheCapacity, int visibleTiles) {
+        return Math.max(0, cacheCapacity - visibleTiles);
+    }
+
     private static int getMemoryClassMb(Context context) {
         if (context == null) {
             return 128;
@@ -475,7 +484,8 @@ public final class MapCanvasController {
                 if (allVisibleCached && this.hasJobQueue && this.jobQueue != null
                         && memClass > LOW_MEMORY_CLASS_MB) {
                     prefetchIdleNeighborsAndParent(
-                            boundingBox, zoomLevel, topLeftPoint, tileSize, memClass);
+                            boundingBox, zoomLevel, topLeftPoint, tileSize, memClass,
+                            prefetchRoom(this.tileCache.getCapacityFirstLevel(), tilePositions.size()));
                 }
             }
 
@@ -582,13 +592,17 @@ public final class MapCanvasController {
                     byte zoomLevel,
                     Point topLeftPoint,
                     int tileSize,
-                    int deviceMemClass) {
+                    int deviceMemClass,
+                    int room) {
                 MapDataStore storeRef = getMapDataStore();
                 if (storeRef == null) {
                     return;
                 }
                 final int maxPrefetchJobs = 12;
                 int queued = 0;
+                // Counts cached tiles too: together with the visible ones, everything asked for
+                // here must fit in the cache.
+                int wanted = 0;
 
                 if (zoomLevel > 4) {
                     Set<Tile> parentTiles = LayerUtil.getTiles(
@@ -599,6 +613,9 @@ public final class MapCanvasController {
                                 return;
                             }
                             if (parentTile != null && storeRef.supportsTile(parentTile)) {
+                                if (++wanted > room) {
+                                    return;
+                                }
                                 RendererJob pJob = createJob(parentTile);
                                 if (!this.tileCache.containsKey(pJob)) {
                                     this.jobQueue.add(pJob);
@@ -612,13 +629,18 @@ public final class MapCanvasController {
                 if (deviceMemClass > 64) {
                     List<TilePosition> marginPositions = LayerUtil.getTilePositions(
                             boundingBox, zoomLevel, topLeftPoint, tileSize, 1);
+                    Set<Tile> boundsTiles = LayerUtil.getTiles(boundingBox, zoomLevel, tileSize);
                     if (marginPositions != null) {
                         for (int i = 0; i < marginPositions.size(); i++) {
                             if (queued >= maxPrefetchJobs) {
                                 return;
                             }
                             Tile marginTile = marginPositions.get(i).tile;
-                            if (marginTile != null && storeRef.supportsTile(marginTile)) {
+                            if (marginTile != null && storeRef.supportsTile(marginTile)
+                                    && !boundsTiles.contains(marginTile)) {
+                                if (++wanted > room) {
+                                    return;
+                                }
                                 RendererJob job = createJob(marginTile);
                                 if (!this.tileCache.containsKey(job)) {
                                     this.jobQueue.add(job);

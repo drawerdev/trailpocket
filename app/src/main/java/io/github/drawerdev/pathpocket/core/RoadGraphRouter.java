@@ -511,7 +511,7 @@ public final class RoadGraphRouter {
             return new GraphStats(0, 0);
         }
         boolean bike = "bicycle".equals(vehicleMode);
-        BuiltGraph g = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast);
+        BuiltGraph g = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast, null);
         return g == null ? new GraphStats(0, 0) : new GraphStats(g.nodeCount, g.edgeCount);
     }
 
@@ -530,6 +530,22 @@ public final class RoadGraphRouter {
             double endLon,
             String vehicleMode,
             boolean fast) {
+        return route(ways, startLat, startLon, endLat, endLon, vehicleMode, fast, null);
+    }
+
+    /**
+     * Same as the seven-argument {@code route}, but gives up with {@code null} soon after
+     * {@code cancellation} (may be {@code null}) reports cancelled.
+     */
+    public static GpxCodec.GpxRoute route(
+            List<RoadWay> ways,
+            double startLat,
+            double startLon,
+            double endLat,
+            double endLon,
+            String vehicleMode,
+            boolean fast,
+            Cancellation cancellation) {
         if (ways == null || ways.isEmpty()
                 || !BookmarkItem.isValidCoordinate(startLat, startLon)
                 || !BookmarkItem.isValidCoordinate(endLat, endLon)) {
@@ -537,7 +553,8 @@ public final class RoadGraphRouter {
         }
 
         boolean bike = "bicycle".equals(vehicleMode);
-        BuiltGraph graph = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast);
+        BuiltGraph graph = buildGraph(
+                ways, startLat, startLon, endLat, endLon, bike, fast, cancellation);
         if (graph == null || graph.nodeCount == 0) {
             return null;
         }
@@ -583,7 +600,11 @@ public final class RoadGraphRouter {
         // No cap on expansions: the graph is already built and in memory, and each node is
         // expanded at most once, so the search is bounded by its size.
         boolean found = false;
+        int expansions = 0;
         while (!open.isEmpty()) {
+            if ((expansions++ & 0x3FF) == 0 && isCancelled(cancellation)) {
+                return null;
+            }
             int current = open.popNode();
             if (closed[current]) {
                 continue;
@@ -637,6 +658,10 @@ public final class RoadGraphRouter {
                 startLat, startLon, endLat, endLon);
     }
 
+    private static boolean isCancelled(Cancellation cancellation) {
+        return cancellation != null && cancellation.isCancelled();
+    }
+
     private static BuiltGraph buildGraph(
             List<RoadWay> ways,
             double startLat,
@@ -644,7 +669,8 @@ public final class RoadGraphRouter {
             double endLat,
             double endLon,
             boolean bike,
-            boolean fast) {
+            boolean fast,
+            Cancellation cancellation) {
         int totalPoints = 0;
         int passableWayCount = 0;
         for (int w = 0; w < ways.size(); w++) {
@@ -671,6 +697,9 @@ public final class RoadGraphRouter {
 
         // Pass 1: register endpoints, intersections (degree > 2), and vertices near start/goal.
         for (int w = 0; w < ways.size(); w++) {
+            if ((w & 0xFF) == 0 && isCancelled(cancellation)) {
+                return null;
+            }
             RoadWay way = ways.get(w);
             if (way == null || way.pointCount() < 2 || !isPassable(way, bike, fast)) {
                 continue;
@@ -736,6 +765,9 @@ public final class RoadGraphRouter {
         // Pass 2: collapse shape chains between nodes into forward-star edges.
         graph.initEdges();
         for (int w = 0; w < ways.size(); w++) {
+            if ((w & 0xFF) == 0 && isCancelled(cancellation)) {
+                return null;
+            }
             RoadWay way = ways.get(w);
             if (way == null || way.pointCount() < 2) {
                 continue;

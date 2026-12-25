@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
+import io.github.drawerdev.pathpocket.core.Cancellation;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.GpxCodec;
 import io.github.drawerdev.pathpocket.core.RoadGraphRouter;
@@ -56,10 +57,17 @@ public final class MapFileRouter {
          * area, so a failure may mean "too far for this device" rather than "no road".
          */
         public final boolean memoryLimited;
+        /** {@code true} when the calculation was cancelled before it could finish. */
+        public final boolean cancelled;
 
         Result(GpxCodec.GpxRoute route, boolean memoryLimited) {
+            this(route, memoryLimited, false);
+        }
+
+        private Result(GpxCodec.GpxRoute route, boolean memoryLimited, boolean cancelled) {
             this.route = route;
             this.memoryLimited = memoryLimited;
+            this.cancelled = cancelled;
         }
 
         public boolean hasRoute() {
@@ -68,6 +76,7 @@ public final class MapFileRouter {
     }
 
     private static final Result NONE = new Result(null, false);
+    private static final Result CANCELLED = new Result(null, false, true);
 
     private static final class TileCandidate {
         final Tile tile;
@@ -100,6 +109,27 @@ public final class MapFileRouter {
             double endLon,
             String vehicleMode,
             boolean fast) {
+        return calculateRoute(
+                context, startLat, startLon, endLat, endLon, vehicleMode, fast, null);
+    }
+
+    /**
+     * Same as the seven-argument {@code calculateRoute}, but stops soon after
+     * {@code cancellation} (may be {@code null}) reports cancelled, with
+     * {@link Result#cancelled} set.
+     */
+    public static Result calculateRoute(
+            Context context,
+            double startLat,
+            double startLon,
+            double endLat,
+            double endLon,
+            String vehicleMode,
+            boolean fast,
+            Cancellation cancellation) {
+        if (isCancelled(cancellation)) {
+            return CANCELLED;
+        }
         if (context == null
                 || !BookmarkItem.isValidCoordinate(startLat, startLon)
                 || !BookmarkItem.isValidCoordinate(endLat, endLon)) {
@@ -128,6 +158,9 @@ public final class MapFileRouter {
 
         List<RoadGraphRouter.RoadWay> roadWays = new ArrayList<RoadGraphRouter.RoadWay>(512);
         for (int f = 0; f < mapFiles.size() && !memoryLimited; f++) {
+            if (isCancelled(cancellation)) {
+                return CANCELLED;
+            }
             MapFile mapFile = null;
             try {
                 mapFile = new MapFile(mapFiles.get(f));
@@ -136,11 +169,17 @@ public final class MapFileRouter {
                     if (!mapFile.supportsTile(tile)) {
                         continue;
                     }
+                    if (isCancelled(cancellation)) {
+                        return CANCELLED;
+                    }
                     if (!fitsHeap(rt, roadPoints, heapBudget)) {
                         memoryLimited = true;
                         break;
                     }
                     MapReadResult res = readTileDataWithSteps(mapFile, tile);
+                    if (isCancelled(cancellation)) {
+                        return CANCELLED;
+                    }
                     if (res != null && res.ways != null) {
                         roadPoints += extractRoadWays(res.ways, roadWays, bike, fast);
                     }
@@ -159,17 +198,28 @@ public final class MapFileRouter {
             }
         }
 
+        if (isCancelled(cancellation)) {
+            return CANCELLED;
+        }
         if (roadWays.isEmpty()) {
             return new Result(null, memoryLimited);
         }
         try {
             GpxCodec.GpxRoute route = RoadGraphRouter.route(
-                    roadWays, startLat, startLon, endLat, endLon, vehicleMode, fast);
+                    roadWays, startLat, startLon, endLat, endLon, vehicleMode, fast,
+                    cancellation);
+            if (route == null && isCancelled(cancellation)) {
+                return CANCELLED;
+            }
             return new Result(route, memoryLimited);
         } catch (OutOfMemoryError e) {
             // Last resort: the graph is unreachable once route() has thrown, so the heap recovers.
             return new Result(null, true);
         }
+    }
+
+    private static boolean isCancelled(Cancellation cancellation) {
+        return cancellation != null && cancellation.isCancelled();
     }
 
     /**
