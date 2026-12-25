@@ -18,3 +18,6 @@
 # Mapsforge map rendering, themes, and POI SQLite support
 -keep class org.mapsforge.** { *; }
 -dontwarn org.mapsforge.**
+
+# Must stay an object: see RoadGraphRouter.Ends (Android 7.0 loses double parameters).
+-keep,allowobfuscation class io.github.drawerdev.pathpocket.core.RoadGraphRouter$Ends { *; }

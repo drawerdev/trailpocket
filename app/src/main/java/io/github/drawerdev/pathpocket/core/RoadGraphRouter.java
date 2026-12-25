@@ -511,7 +511,7 @@ public final class RoadGraphRouter {
             return new GraphStats(0, 0);
         }
         boolean bike = "bicycle".equals(vehicleMode);
-        BuiltGraph g = buildGraph(ways, startLat, startLon, endLat, endLon, bike, fast, null);
+        BuiltGraph g = buildGraph(ways, new Ends(startLat, startLon, endLat, endLon), bike, fast, null);
         return g == null ? new GraphStats(0, 0) : new GraphStats(g.nodeCount, g.edgeCount);
     }
 
@@ -551,16 +551,40 @@ public final class RoadGraphRouter {
                 || !BookmarkItem.isValidCoordinate(endLat, endLon)) {
             return null;
         }
+        return route(ways, new Ends(startLat, startLon, endLat, endLon),
+                "bicycle".equals(vehicleMode), fast, cancellation);
+    }
 
-        boolean bike = "bicycle".equals(vehicleMode);
-        BuiltGraph graph = buildGraph(
-                ways, startLat, startLon, endLat, endLon, bike, fast, cancellation);
+    /**
+     * Where a route starts and ends, held in an object for the sake of Android 7.0. It swaps a
+     * long-running loop for compiled code while the loop runs, and then loses double parameters
+     * of that method: the destination became garbage, so the first route after opening the app
+     * always failed (seen on an SO-02H). Methods with long loops here take this, not doubles.
+     * proguard-rules.pro keeps R8 from taking it apart again.
+     */
+    static final class Ends {
+        final double startLat;
+        final double startLon;
+        final double endLat;
+        final double endLon;
+
+        Ends(double startLat, double startLon, double endLat, double endLon) {
+            this.startLat = startLat;
+            this.startLon = startLon;
+            this.endLat = endLat;
+            this.endLon = endLon;
+        }
+    }
+
+    private static GpxCodec.GpxRoute route(
+            List<RoadWay> ways, Ends ends, boolean bike, boolean fast, Cancellation cancellation) {
+        BuiltGraph graph = buildGraph(ways, ends, bike, fast, cancellation);
         if (graph == null || graph.nodeCount == 0) {
             return null;
         }
 
-        SnapCandidates startCands = findSnapCandidates(startLat, startLon, graph, true);
-        SnapCandidates endCands = findSnapCandidates(endLat, endLon, graph, false);
+        SnapCandidates startCands = findSnapCandidates(ends, graph, true);
+        SnapCandidates endCands = findSnapCandidates(ends, graph, false);
         if (startCands.count == 0 || endCands.count == 0) {
             return null;
         }
@@ -591,7 +615,7 @@ public final class RoadGraphRouter {
                 double sLat = graph.nodeLatE7[s] * 1e-7;
                 double sLon = graph.nodeLonE7[s] * 1e-7;
                 double h = Math.max(0.0,
-                        GeoMath.haversineMeters(sLat, sLon, endLat, endLon) - endCands.bestDist)
+                        GeoMath.haversineMeters(sLat, sLon, ends.endLat, ends.endLon) - endCands.bestDist)
                         * HEURISTIC_MIN_FACTOR;
                 open.push(s, penalty + (float) h);
             }
@@ -638,7 +662,7 @@ public final class RoadGraphRouter {
                     double nextLat = graph.nodeLatE7[next] * 1e-7;
                     double nextLon = graph.nodeLonE7[next] * 1e-7;
                     double h = Math.max(0.0,
-                            GeoMath.haversineMeters(nextLat, nextLon, endLat, endLon) - endCands.bestDist)
+                            GeoMath.haversineMeters(nextLat, nextLon, ends.endLat, ends.endLon) - endCands.bestDist)
                             * HEURISTIC_MIN_FACTOR;
                     open.push(next, tentativeG + (float) h);
                 }
@@ -654,8 +678,7 @@ public final class RoadGraphRouter {
             chosenStartNode = parentNode[chosenStartNode];
         }
 
-        return buildRouteFromEdges(ways, graph, chosenStartNode, chosenEndNode, parentNode, parentEdge,
-                startLat, startLon, endLat, endLon);
+        return buildRouteFromEdges(ways, graph, chosenStartNode, chosenEndNode, parentNode, parentEdge, ends);
     }
 
     private static boolean isCancelled(Cancellation cancellation) {
@@ -664,10 +687,7 @@ public final class RoadGraphRouter {
 
     private static BuiltGraph buildGraph(
             List<RoadWay> ways,
-            double startLat,
-            double startLon,
-            double endLat,
-            double endLon,
+            Ends ends,
             boolean bike,
             boolean fast,
             Cancellation cancellation) {
@@ -685,7 +705,7 @@ public final class RoadGraphRouter {
             return null;
         }
 
-        double midLatRad = Math.toRadians((startLat + endLat) * 0.5);
+        double midLatRad = Math.toRadians((ends.startLat + ends.endLat) * 0.5);
         double snapLatDeg = MAX_SNAP_DISTANCE_METERS / 110000.0;
         double snapLonDeg = MAX_SNAP_DISTANCE_METERS
                 / Math.max(10000.0, 111000.0 * Math.cos(midLatRad));
@@ -741,10 +761,10 @@ public final class RoadGraphRouter {
                     continue;
                 }
                 prevK = k;
-                boolean nearSnap = (Math.abs(lat - startLat) <= snapLatDeg
-                        && Math.abs(lon - startLon) <= snapLonDeg)
-                        || (Math.abs(lat - endLat) <= snapLatDeg
-                        && Math.abs(lon - endLon) <= snapLonDeg);
+                boolean nearSnap = (Math.abs(lat - ends.startLat) <= snapLatDeg
+                        && Math.abs(lon - ends.startLon) <= snapLonDeg)
+                        || (Math.abs(lat - ends.endLat) <= snapLatDeg
+                        && Math.abs(lon - ends.endLon) <= snapLonDeg);
                 int st = vmap.get(k);
                 if (st == 0 && !forcedBoundary && !nearSnap) {
                     vmap.put(k, 1);
@@ -833,10 +853,7 @@ public final class RoadGraphRouter {
             int chosenEndNode,
             int[] parentNode,
             int[] parentEdge,
-            double startLat,
-            double startLon,
-            double endLat,
-            double endLon) {
+            Ends ends) {
         int edgePathLen = 0;
         for (int cur = chosenEndNode; cur != chosenStartNode; cur = parentNode[cur]) {
             if (cur < 0 || parentEdge[cur] < 0) {
@@ -860,9 +877,9 @@ public final class RoadGraphRouter {
         double firstLon = graph.nodeLonE7[chosenStartNode] * 1e-7;
         String firstStreet = edgePathLen > 0
                 ? trimmedStreet(ways.get(graph.edgeWayIdx[pathEdges[0]])) : "";
-        double startOffset = GeoMath.haversineMeters(startLat, startLon, firstLat, firstLon);
+        double startOffset = GeoMath.haversineMeters(ends.startLat, ends.startLon, firstLat, firstLon);
         if (!Double.isNaN(startOffset) && startOffset >= 2.0) {
-            points.add(new double[] { startLat, startLon, Double.NaN });
+            points.add(new double[] { ends.startLat, ends.startLon, Double.NaN });
             outStreets.add(firstStreet);
             inStreets.add("");
         }
@@ -898,20 +915,20 @@ public final class RoadGraphRouter {
         }
 
         double[] lastPoint = points.get(points.size() - 1);
-        double endOffset = GeoMath.haversineMeters(lastPoint[0], lastPoint[1], endLat, endLon);
+        double endOffset = GeoMath.haversineMeters(lastPoint[0], lastPoint[1], ends.endLat, ends.endLon);
         if (!Double.isNaN(endOffset) && endOffset >= 2.0) {
             String tailStreet = edgePathLen > 0
                     ? trimmedStreet(ways.get(graph.edgeWayIdx[pathEdges[edgePathLen - 1]])) : "";
             if (!outStreets.isEmpty() && outStreets.get(outStreets.size() - 1).isEmpty()) {
                 outStreets.set(outStreets.size() - 1, tailStreet);
             }
-            points.add(new double[] { endLat, endLon, Double.NaN });
+            points.add(new double[] { ends.endLat, ends.endLon, Double.NaN });
             outStreets.add("");
             inStreets.add(tailStreet);
         }
 
         if (points.size() < 2) {
-            points.add(new double[] { endLat, endLon, Double.NaN });
+            points.add(new double[] { ends.endLat, ends.endLon, Double.NaN });
             outStreets.add("");
             inStreets.add("");
         }
@@ -997,10 +1014,9 @@ public final class RoadGraphRouter {
     }
 
     private static SnapCandidates findSnapCandidates(
-            double targetLat,
-            double targetLon,
+            Ends ends,
             BuiltGraph graph,
-            boolean requireOutgoing) {
+            boolean atStart) {
         int cap = 16;
         int[] nodes = new int[cap];
         double[] dists = new double[cap];
@@ -1008,14 +1024,14 @@ public final class RoadGraphRouter {
         double bestDist = Double.POSITIVE_INFINITY;
 
         for (int i = 0; i < graph.nodeCount; i++) {
-            if (requireOutgoing && graph.head[i] == -1) {
+            if (atStart && graph.head[i] == -1) {
                 continue;
             }
-            if (!requireOutgoing && !graph.hasIncoming[i] && graph.head[i] == -1) {
+            if (!atStart && !graph.hasIncoming[i] && graph.head[i] == -1) {
                 continue;
             }
             double d = GeoMath.haversineMeters(
-                    targetLat, targetLon,
+                    atStart ? ends.startLat : ends.endLat, atStart ? ends.startLon : ends.endLon,
                     graph.nodeLatE7[i] * 1e-7, graph.nodeLonE7[i] * 1e-7);
             if (!Double.isNaN(d) && d <= MAX_SNAP_DISTANCE_METERS) {
                 if (count == cap) {
