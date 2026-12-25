@@ -580,7 +580,7 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     activeDialog.dismiss();
                 }
                 activeDialog = "ja".equals(Locale.getDefault().getLanguage())
-                        ? DataManagerActivity.showJapanRegionDownloadDialog(MainActivity.this)
+                        ? DataManagerActivity.showPrefectureMapDialog(MainActivity.this)
                         : DataManagerActivity.showCountryMapDialog(MainActivity.this);
             }
         });

@@ -24,10 +24,14 @@ import java.util.Locale;
 import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api33Back;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
+import io.github.drawerdev.pathpocket.core.PrefectureMaps;
 import io.github.drawerdev.pathpocket.core.WorldMaps;
 import io.github.drawerdev.pathpocket.data.AppLanguage;
 
-/** Continent, country and, for a divided country, region; back goes up one level. */
+/**
+ * Continent, country and, for a divided country, region; Japan goes by region and prefecture.
+ * Back goes up one level.
+ */
 final class CountryMapDialog {
 
     /** One row and what tapping it does. */
@@ -43,6 +47,7 @@ final class CountryMapDialog {
 
     private final Activity activity;
     private final WorldMaps maps;
+    private final PrefectureMaps prefectures;
     private final Locale locale = Locale.getDefault();
     private final AlertDialog dialog;
     private final ListView list;
@@ -57,12 +62,27 @@ final class CountryMapDialog {
     };
 
     static AlertDialog show(Activity activity) {
+        return open(activity, false);
+    }
+
+    /** Opens at Japan's regions, where back closes the dialog. */
+    static AlertDialog showJapan(Activity activity) {
+        return open(activity, true);
+    }
+
+    private static AlertDialog open(Activity activity, boolean japanOnly) {
         WorldMaps maps;
+        PrefectureMaps prefectures;
         try {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    activity.getAssets().open("maps/world.tsv"), "UTF-8"));
+            BufferedReader reader = reader(activity, "maps/world.tsv");
             try {
                 maps = WorldMaps.parse(reader);
+            } finally {
+                reader.close();
+            }
+            reader = reader(activity, "maps/prefectures.tsv");
+            try {
+                prefectures = PrefectureMaps.parse(reader);
             } finally {
                 reader.close();
             }
@@ -70,12 +90,18 @@ final class CountryMapDialog {
             Toast.makeText(activity, R.string.country_maps_unreadable, Toast.LENGTH_SHORT).show();
             return null;
         }
-        return new CountryMapDialog(activity, maps).dialog;
+        return new CountryMapDialog(activity, maps, prefectures, japanOnly).dialog;
     }
 
-    private CountryMapDialog(Activity activity, WorldMaps worldMaps) {
+    private static BufferedReader reader(Activity activity, String asset) throws IOException {
+        return new BufferedReader(new InputStreamReader(activity.getAssets().open(asset), "UTF-8"));
+    }
+
+    private CountryMapDialog(Activity activity, WorldMaps worldMaps,
+            PrefectureMaps prefectureMaps, boolean japanOnly) {
         this.activity = activity;
         this.maps = worldMaps;
+        this.prefectures = prefectureMaps;
         // Android 13 and later take back through the callback registered below; before that
         // it comes here.
         this.dialog = new AlertDialog(activity) {
@@ -95,7 +121,11 @@ final class CountryMapDialog {
         dialog.setView(list);
         dialog.setButton(DialogInterface.BUTTON_NEGATIVE, activity.getString(R.string.action_close),
                 (DialogInterface.OnClickListener) null);
-        showContinents();
+        if (japanOnly) {
+            showRegions(null);
+        } else {
+            showContinents();
+        }
         dialog.show();
         if (ApiCompat.isAtLeast(33)) {
             Api33Back.register(dialog, new Runnable() {
@@ -180,6 +210,14 @@ final class CountryMapDialog {
     }
 
     private Row countryRow(final WorldMaps.Country country, final Runnable back) {
+        if ("JP".equals(country.code)) {
+            return new Row(country.label + " \u203a", new Runnable() {
+                @Override
+                public void run() {
+                    showRegions(back);
+                }
+            });
+        }
         if (country.files.size() == 1) {
             final WorldMaps.Entry only = country.files.get(0);
             return new Row(withSize(country.label, only), open(only));
@@ -190,6 +228,100 @@ final class CountryMapDialog {
                 showFiles(country, back);
             }
         });
+    }
+
+    /** The regions, then the maps of whole regions and of all Japan. */
+    private void showRegions(final Runnable back) {
+        final Runnable here = new Runnable() {
+            @Override
+            public void run() {
+                showRegions(back);
+            }
+        };
+        List<Row> next = new ArrayList<Row>();
+        for (final String region : prefectures.regions()) {
+            final String label = activity.getString(regionLabel(region));
+            next.add(new Row(label + " \u203a", new Runnable() {
+                @Override
+                public void run() {
+                    showRegion(region, label, here);
+                }
+            }));
+        }
+        for (final WorldMaps.Country japan : maps.countriesOf("JP", names, locale)) {
+            next.add(new Row(activity.getString(R.string.prefecture_maps_wide) + " \u203a",
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            showFiles(japan, here);
+                        }
+                    }));
+        }
+        showRows(activity.getString(R.string.prefecture_maps_title), next, back);
+    }
+
+    private void showRegion(String region, String title, Runnable back) {
+        boolean japanese = "ja".equals(locale.getLanguage());
+        List<Row> next = new ArrayList<Row>();
+        for (final PrefectureMaps.Prefecture prefecture : prefectures.of(region)) {
+            String label = japanese ? prefecture.nameJa : prefecture.nameEn;
+            if (prefecture.megabytes > 0) {
+                label = activity.getString(
+                        R.string.country_maps_size_fmt, label, prefecture.megabytes);
+            }
+            next.add(new Row(label, new Runnable() {
+                @Override
+                public void run() {
+                    openPrefecture(prefecture.url());
+                }
+            }));
+        }
+        showRows(title, next, back);
+    }
+
+    /** Browsers before Android 7.1 may not know the certificate of the download server. */
+    private void openPrefecture(final String url) {
+        if (ApiCompat.isAtLeast(25)) {
+            browse(url);
+            return;
+        }
+        new AlertDialog.Builder(activity)
+                .setMessage(R.string.prefecture_maps_old_browser)
+                .setPositiveButton(R.string.prefecture_maps_open_browser,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface confirm, int which) {
+                                browse(url);
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void browse(String url) {
+        dialog.dismiss();
+        DataManagerActivity.openExternalBrowser(activity, url);
+    }
+
+    private static int regionLabel(String region) {
+        switch (region) {
+            case "hokkaido":
+                return R.string.prefecture_area_hokkaido;
+            case "tohoku":
+                return R.string.prefecture_area_tohoku;
+            case "kanto":
+                return R.string.prefecture_area_kanto;
+            case "chubu":
+                return R.string.prefecture_area_chubu;
+            case "kansai":
+                return R.string.prefecture_area_kansai;
+            case "chugoku":
+                return R.string.prefecture_area_chugoku;
+            case "shikoku":
+                return R.string.prefecture_area_shikoku;
+            default:
+                return R.string.prefecture_area_kyushu;
+        }
     }
 
     private void showFiles(WorldMaps.Country country, Runnable back) {
@@ -213,9 +345,7 @@ final class CountryMapDialog {
         return new Runnable() {
             @Override
             public void run() {
-                dialog.dismiss();
-                DataManagerActivity.openExternalBrowser(activity,
-                        DataManagerActivity.URL_MAPSFORGE_MAPS + entry.path);
+                browse(DataManagerActivity.URL_MAPSFORGE_MAPS + entry.path);
             }
         };
     }

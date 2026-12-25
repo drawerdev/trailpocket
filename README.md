@@ -55,7 +55,7 @@ On Android 4.x, download the APK on a PC or another phone, then copy it to the d
 
 No maps are included. TrailPocket cannot download them itself, because it does not use the network.
 
-1. In the app, open the map data screen and tap "Get Maps in Browser". Your browser opens the download. The regional maps of Japan (from the Mapsforge project) are about 80 to 480 MB each; maps of other countries are picked from a list by continent and country. A large map can take an hour or more to download.
+1. In the app, open the map data screen and tap "Get Maps in Browser". Your browser opens the download. Japan has a map for each prefecture, chosen by region and then prefecture; these also let you search convenience stores and drugstores. The maps of whole regions and of all Japan from the Mapsforge project (no convenience stores and the like, about 80 MB to 1.8 GB) are on the same screen. Maps of other countries are picked from a list by continent and country. A large map can take an hour or more to download. On phones older than Android 7.1, the standard browser may show a certificate warning and fail to open the prefecture maps; use Firefox, or download on a computer and send the file to the phone.
 2. When the download has finished, tap "Import" and pick the file (`.map`, or a `.zip` with one inside).
 
 - Use Wi-Fi, and keep the screen on until the download ends. Newer Android versions may stop a large download when the screen is off.
@@ -116,7 +116,7 @@ or the `ANDROID_HOME` environment variable).
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 The specification is in [SPECIFICATION.md](SPECIFICATION.md) and the design in [DESIGN.md](DESIGN.md) (both Japanese).
-[tools/prefecture-maps](tools/prefecture-maps/README.md) is a script that cuts a map of Japan into prefectures.
+[tools/prefecture-maps](tools/prefecture-maps/README.md) builds the prefecture maps of Japan.
 
 ### Report a problem
 
@@ -179,7 +179,7 @@ Android 4.x では、PC や別のスマホで APK を保存してから、端末
 
 地図は入っていません。TrailPocket は通信しないので、自分では取りに行けません。
 
-1. アプリの地図データの画面で「ブラウザで地図を入手」を押すと、端末のブラウザで地図のページが開きます。日本の地方ごとの地図（Mapsforge のプロジェクトの物）は、1 つおよそ 80〜480 MB です。ほかの国の地図は、大陸と国を選ぶ一覧から入手できます。大きい地図は、落とすのに 1 時間以上かかることがあります。
+1. アプリの地図データの画面で「ブラウザで地図を入手」を押すと、端末のブラウザで地図のページが開きます。日本は県別の地図があり、地方と県を選びます。コンビニ・ドラッグストアも検索できます。Mapsforge のプロジェクトの地方まるごと・全国の地図（コンビニなどは入っていません。およそ 80 MB〜1.8 GB）も同じ画面にあります。ほかの国の地図は、大陸と国を選ぶ一覧から入手できます。大きい地図は、落とすのに 1 時間以上かかることがあります。Android 7.1 より前の端末では、標準のブラウザが証明書の警告を出して県別の地図を開けないことがあります。Firefox を使うか、パソコンで落として端末に送ってください。
 2. 取り終わったら「取り込み」を押し、ファイル（`.map` か、中に `.map` のある `.zip`）を選びます。
 
 - Wi-Fi を使い、終わるまで画面をつけたままにしてください。新しい Android では、画面を消すと大きいダウンロードが止まることがあります。
@@ -239,7 +239,7 @@ Android 4.4・5・6・7・8・9・10 以降で動くように作っています�
 
 APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
 仕様は [SPECIFICATION.md](SPECIFICATION.md)、設計は [DESIGN.md](DESIGN.md) に書いています。
-[tools/prefecture-maps](tools/prefecture-maps/README.md) は、日本の地図を都道府県ごとに切り分ける道具です。
+[tools/prefecture-maps](tools/prefecture-maps/README.md) は、日本の都道府県ごとの地図を作る道具です。
 
 ### 問題の報告
 

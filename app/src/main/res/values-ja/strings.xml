@@ -129,8 +129,7 @@
     <string name="data_importing_progress">ファイルを取り込み中…</string>
     <string name="data_get_maps_browser">ブラウザで地図を入手</string>
     <string name="data_browser_chooser_title">地図配布サイトをブラウザで開く</string>
-    <string name="data_source_japan_regions">【推奨】日本の地域別マップ（関東・関西など軽量版）</string>
-    <string name="japan_region_dialog_title">日本の地域を選択してダウンロード (.map)</string>
+    <string name="data_source_japan_regions">【推奨】日本の県別の地図（コンビニも探せます）</string>
     <string name="japan_region_kanto">関東（東京・神奈川・千葉・埼玉・茨城・栃木・群馬）• 約480MB</string>
     <string name="japan_region_kansai">関西（大阪・京都・兵庫・奈良・滋賀・和歌山・三重）• 約300MB</string>
     <string name="japan_region_chubu">中部（愛知・静岡・長野・新潟・岐阜・北陸・山梨）• 約410MB</string>
@@ -155,7 +154,7 @@
     <string name="onboard_title">オフライン地図の初期セットアップ</string>
     <string name="onboard_desc">TrailPocketは外部通信を一切行わない完全オフライン地図です。以下の2ステップで地図・検索・道沿いナビがすべて使えるようになります。</string>
     <string name="onboard_step1_title">手順1：ブラウザで地図をダウンロード</string>
-    <string name="onboard_btn_dl_japan">日本の地図を地域別にダウンロード（80〜480MB）</string>
+    <string name="onboard_btn_dl_japan">日本の地図を県別にダウンロード</string>
     <string name="onboard_btn_dl_other">その他の地域・高速検索データ (.poi) を選ぶ…</string>
     <string name="onboard_step2_title">手順2：ダウンロード完了後にアプリへ取り込む</string>
     <string name="onboard_step2_hint">ブラウザのダウンロードが完了したら、下のボタンを押して Download フォルダ内のファイル（.map / .poi / .zip）を選択してください。</string>
@@ -347,4 +346,16 @@
     <string name="location_banner_network_meanwhile_ft">今の位置は Wi-Fi などから出しています（±%1$d ft ほど）。</string>
     <string name="location_banner_rough_ft">おおよその位置です（±%1$d ft ほど）。</string>
     <string name="search_in_progress_scope_mi">周辺（半径 1〜6 マイル）を検索中…</string>
+    <string name="prefecture_maps_title">県別の地図（コンビニ・ドラッグストアも探せます）</string>
+    <string name="prefecture_maps_wide">地方まるごと・全国（コンビニなどは入っていません）</string>
+    <string name="prefecture_maps_old_browser">この端末のブラウザでは、証明書の警告が出て開けないことがあります。そのときは Firefox を使うか、パソコンで落として、この端末に送ってください。</string>
+    <string name="prefecture_maps_open_browser">ブラウザで開く</string>
+    <string name="prefecture_area_hokkaido">北海道</string>
+    <string name="prefecture_area_tohoku">東北</string>
+    <string name="prefecture_area_kanto">関東</string>
+    <string name="prefecture_area_chubu">中部</string>
+    <string name="prefecture_area_kansai">関西</string>
+    <string name="prefecture_area_chugoku">中国</string>
+    <string name="prefecture_area_shikoku">四国</string>
+    <string name="prefecture_area_kyushu">九州・沖縄</string>
 </resources>

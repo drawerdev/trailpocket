@@ -70,14 +70,6 @@ public class DataManagerActivity extends Activity {
     // The official Mapsforge server has limited bandwidth, so download from this mirror,
     // which is linked from the official server's page.
     public static final String URL_DIRECT_JAPAN_MAP = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan.map";
-    public static final String URL_JAPAN_KANTO = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kanto.map";
-    public static final String URL_JAPAN_KANSAI = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kansai.map";
-    public static final String URL_JAPAN_CHUBU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/chubu.map";
-    public static final String URL_JAPAN_KYUSHU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kyushu.map";
-    public static final String URL_JAPAN_TOHOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/tohoku.map";
-    public static final String URL_JAPAN_CHUGOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/chugoku.map";
-    public static final String URL_JAPAN_HOKKAIDO = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/hokkaido.map";
-    public static final String URL_JAPAN_SHIKOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/shikoku.map";
     public static final String URL_MAPSFORGE_ORIGINAL = "https://download.mapsforge.org/";
     public static final String URL_DIRECT_JAPAN_POI = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/pois/asia/japan.poi";
     public static final String URL_MAPSFORGE_MAPS = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/";
@@ -281,43 +273,12 @@ public class DataManagerActivity extends Activity {
         activeDialog = showDownloadSourceDialog(this);
     }
 
-    public static AlertDialog showJapanRegionDownloadDialog(final Activity activity) {
-        final String[] labels = new String[] {
-                activity.getString(R.string.japan_region_kanto),
-                activity.getString(R.string.japan_region_kansai),
-                activity.getString(R.string.japan_region_chubu),
-                activity.getString(R.string.japan_region_kyushu),
-                activity.getString(R.string.japan_region_tohoku),
-                activity.getString(R.string.japan_region_chugoku),
-                activity.getString(R.string.japan_region_hokkaido),
-                activity.getString(R.string.japan_region_shikoku),
-                activity.getString(R.string.japan_region_all_nationwide)
-        };
-        final String[] urls = new String[] {
-                URL_JAPAN_KANTO,
-                URL_JAPAN_KANSAI,
-                URL_JAPAN_CHUBU,
-                URL_JAPAN_KYUSHU,
-                URL_JAPAN_TOHOKU,
-                URL_JAPAN_CHUGOKU,
-                URL_JAPAN_HOKKAIDO,
-                URL_JAPAN_SHIKOKU,
-                URL_DIRECT_JAPAN_MAP
-        };
-        return new AlertDialog.Builder(activity)
-                .setTitle(R.string.japan_region_dialog_title)
-                .setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        openExternalBrowser(activity, urls[which]);
-                    }
-                })
-                .setNegativeButton(R.string.action_close, null)
-                .show();
-    }
-
     public static AlertDialog showCountryMapDialog(Activity activity) {
         return CountryMapDialog.show(activity);
+    }
+
+    public static AlertDialog showPrefectureMapDialog(Activity activity) {
+        return CountryMapDialog.showJapan(activity);
     }
 
     public static AlertDialog showDownloadSourceDialog(final Activity activity) {
@@ -338,7 +299,7 @@ public class DataManagerActivity extends Activity {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (which == 0) {
-                            showJapanRegionDownloadDialog(activity);
+                            showPrefectureMapDialog(activity);
                         } else if (which == 1) {
                             showCountryMapDialog(activity);
                         } else if (which == 2) {

@@ -132,8 +132,7 @@
     <string name="data_importing_progress">Importing file…</string>
     <string name="data_get_maps_browser">Get Maps in Browser</string>
     <string name="data_browser_chooser_title">Open Map Download Page</string>
-    <string name="data_source_japan_regions">[Recommended] Japan Regional Maps (Kanto, Kansai… 80–480 MB)</string>
-    <string name="japan_region_dialog_title">Select Japan Region (.map)</string>
+    <string name="data_source_japan_regions">[Recommended] Japan Prefecture Maps (with convenience stores)</string>
     <string name="japan_region_kanto">Kanto (Tokyo, Kanagawa, Chiba, Saitama…) • ~480 MB</string>
     <string name="japan_region_kansai">Kansai (Osaka, Kyoto, Hyogo, Nara, Mie…) • ~300 MB</string>
     <string name="japan_region_chubu">Chubu (Aichi, Shizuoka, Nagano, Niigata…) • ~410 MB</string>
@@ -356,4 +355,16 @@
     <string name="location_banner_network_meanwhile_ft">Until then the marker comes from Wi-Fi and the like (about ±%1$d ft).</string>
     <string name="location_banner_rough_ft">Rough location (about ±%1$d ft).</string>
     <string name="search_in_progress_scope_mi">Searching nearby (1–6 mi radius)…</string>
+    <string name="prefecture_maps_title">Prefecture maps (also finds convenience stores and drugstores)</string>
+    <string name="prefecture_maps_wide">Whole regions and all Japan (no convenience stores and the like)</string>
+    <string name="prefecture_maps_old_browser">The browser of this phone may show a certificate warning and not open the page. In that case, use Firefox, or download the map on a computer and send it to this phone.</string>
+    <string name="prefecture_maps_open_browser">Open in Browser</string>
+    <string name="prefecture_area_hokkaido">Hokkaido</string>
+    <string name="prefecture_area_tohoku">Tohoku</string>
+    <string name="prefecture_area_kanto">Kanto</string>
+    <string name="prefecture_area_chubu">Chubu</string>
+    <string name="prefecture_area_kansai">Kansai</string>
+    <string name="prefecture_area_chugoku">Chugoku</string>
+    <string name="prefecture_area_shikoku">Shikoku</string>
+    <string name="prefecture_area_kyushu">Kyushu &amp; Okinawa</string>
 </resources>
