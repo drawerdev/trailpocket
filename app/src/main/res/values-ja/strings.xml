@@ -296,4 +296,29 @@
     <string name="data_storage_path_space_fmt">保存先: %1$s（空き容量: %2$s）</string>
     <string name="data_meta_date_fmt">データ日付: %1$s</string>
     <string name="import_err_no_space_detail">空き容量不足（空き約 %1$d MB / 一時展開を含め約 %2$d MB 必要）。</string>
+
+    <!-- About -->
+    <string name="settings_about_title">情報</string>
+    <string name="about_app_name_version_format">%1$s %2$s（%3$d）</string>
+    <string name="about_by">by drawerdev</string>
+    <string name="about_tagline">古い Android のためのアプリを作っています</string>
+    <string name="about_official_heading">公式の入手先</string>
+    <string name="about_official_warning">ここ以外から入れたものは、偽物の可能性があります。</string>
+    <string name="about_app_heading">このアプリについて</string>
+    <string name="about_app_promise">このアプリは通信しません（INTERNET の権限なし）。地図の入手のページは、端末のブラウザで開きます。位置は端末の外へ送りません。広告・追跡なし。</string>
+    <string name="about_report_heading">問題の報告</string>
+    <string name="about_report_desc">エラー報告には、アプリの版・Android の版・機種名が入ります。前に落ちたときの記録があれば、それも入ります。貼る前に中身を見てください。</string>
+    <string name="about_report_copy">エラー報告をコピー</string>
+    <string name="about_report_copied">コピーしました。新しい issue に貼ってください。</string>
+    <string name="about_report_copy_failed">コピーできませんでした</string>
+    <string name="about_report_where">報告先:</string>
+    <string name="about_report_device_format">機種: %1$s %2$s</string>
+    <string name="about_other_heading">ほかのアプリ</string>
+    <string name="about_other_mataoto">• Mataoto — 音楽プレイヤー兼ホーム（Android 5.0 以上）</string>
+    <string name="about_other_mataoto_lite">• Mataoto Lite — Mataoto の軽量版（Android 2.1〜14）</string>
+    <string name="about_other_kurakagi">• Kurakagi — 通信しない 2 段階認証（Android 2.1 以上）</string>
+    <string name="about_other_hauntchat">• HauntChat — 古い端末でも使える AI チャット（Android 2.3 以上）</string>
+    <string name="about_license_heading">ライセンス</string>
+    <string name="about_license_text">GPL-3.0-or-later。ソースは GitHub にあります: github.com/drawerdev/trailpocket</string>
+    <string name="about_license_parts">mapsforge 0.25.0（LGPL-3.0）を使っています。地図は © OpenStreetMap contributors（ODbL 1.0）。</string>
 </resources>

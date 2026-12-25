@@ -1,0 +1,20 @@
+TrailPocket is an offline map for walking and cycling, from Android 4.4 up. Put a map file on the phone once, and the map, the search and the routes all work without a connection. It is made to stay light on old phones and small screens.
+
+<b>What it does</b>
+<ul>
+<li>Shows OpenStreetMap maps (Mapsforge .map files), in light, dark and e-ink colours.</li>
+<li>Searches inside the map file: stations, bus stops, shops, toilets, and evacuation, water and medical places. Also reads coordinates and Plus Codes.</li>
+<li>Finds walking and cycling routes along the roads in the map (up to about 25 km in a straight line), with turn directions and voice. The separate BRouter app, if installed, handles longer ones.</li>
+<li>Records tracks and saves places as GPX.</li>
+<li>No GPS signal? Set "I am here" by hand on the map.</li>
+<li>English and Japanese.</li>
+</ul>
+
+<b>What it does not do</b>
+<ul>
+<li>No ads, no tracking, and no network use (no INTERNET permission). Your location never leaves the phone.</li>
+<li>No maps are included. You download a map file with a browser first (the regional maps of Japan are about 60 to 300 MB).</li>
+<li>In a disaster, use it together with official evacuation information. OpenStreetMap does not list every place.</li>
+</ul>
+
+Supported range: Android 4.4 and later.

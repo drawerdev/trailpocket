@@ -299,4 +299,32 @@
     <string name="data_storage_path_space_fmt">Storage: %1$s (Free: %2$s)</string>
     <string name="data_meta_date_fmt">Data date: %1$s</string>
     <string name="import_err_no_space_detail">Insufficient storage space (%1$d MB free, ~%2$d MB needed incl. temp extraction).</string>
+
+    <!-- About -->
+    <string name="settings_about_title">About</string>
+    <string name="about_app_name_version_format">%1$s %2$s (%3$d)</string>
+    <string name="about_by">by drawerdev</string>
+    <string name="about_tagline">Apps for old Android phones</string>
+    <string name="about_official_heading">Official download</string>
+    <string name="about_official_site" translatable="false">drawerdev.github.io</string>
+    <string name="about_official_qr_url" translatable="false">https://drawerdev.github.io/</string>
+    <string name="about_official_warning">Copies from anywhere else may be fake.</string>
+    <string name="about_app_heading">About this app</string>
+    <string name="about_app_promise">This app does not use the network (it has no INTERNET permission). The map download page opens in the browser on your device. Your location is never sent off the device. No ads, no tracking.</string>
+    <string name="about_report_heading">Report a problem</string>
+    <string name="about_report_desc">The error report has the app version, the Android version and the device model. If there is a record of an earlier crash, it is included too. Please check the contents before pasting.</string>
+    <string name="about_report_copy">Copy error report</string>
+    <string name="about_report_copied">Copied. Paste it into a new issue.</string>
+    <string name="about_report_copy_failed">Could not copy</string>
+    <string name="about_report_where">Report to:</string>
+    <string name="about_report_url" translatable="false">https://github.com/drawerdev/trailpocket/issues</string>
+    <string name="about_report_device_format">Device: %1$s %2$s</string>
+    <string name="about_other_heading">Other apps</string>
+    <string name="about_other_mataoto">• Mataoto — a music player and home screen (Android 5.0 and later)</string>
+    <string name="about_other_mataoto_lite">• Mataoto Lite — a lighter version of Mataoto (Android 2.1 to 14)</string>
+    <string name="about_other_kurakagi">• Kurakagi — two-step verification codes without any network (Android 2.1 and later)</string>
+    <string name="about_other_hauntchat">• HauntChat — an AI chat app that works on old phones too (Android 2.3 and later)</string>
+    <string name="about_license_heading">License</string>
+    <string name="about_license_text">GPL-3.0-or-later. The source code is on GitHub: github.com/drawerdev/trailpocket</string>
+    <string name="about_license_parts">Uses mapsforge 0.25.0 (LGPL-3.0). Maps © OpenStreetMap contributors (ODbL 1.0).</string>
 </resources>

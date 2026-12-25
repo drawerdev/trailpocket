@@ -2,19 +2,37 @@
 package io.github.drawerdev.pathpocket.ui;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.RadioGroup;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
 
 import io.github.drawerdev.pathpocket.R;
 import io.github.drawerdev.pathpocket.compat.Api20Insets;
 import io.github.drawerdev.pathpocket.compat.ApiCompat;
+import io.github.drawerdev.pathpocket.core.ErrorReport;
 import io.github.drawerdev.pathpocket.core.SpotlightProfile;
 import io.github.drawerdev.pathpocket.core.UiButtonSize;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
+import io.github.drawerdev.pathpocket.data.StorageLocator;
 
 public class SettingsActivity extends Activity {
     private static final String STATE_CHANGES = "has_changes";
@@ -40,6 +58,8 @@ public class SettingsActivity extends Activity {
                 finish();
             }
         });
+
+        setUpAbout();
 
         CheckBox chkVoice = (CheckBox) findViewById(R.id.chk_voice_guidance);
         RadioGroup rgTheme = (RadioGroup) findViewById(R.id.rg_theme_mode);
@@ -145,6 +165,76 @@ public class SettingsActivity extends Activity {
                         AttributionDialogHelper.loadMapSummariesFromStorage(SettingsActivity.this));
             }
         });
+    }
+
+    private void setUpAbout() {
+        ((TextView) findViewById(R.id.tv_about_app_version)).setText(appNameAndVersion());
+
+        // Keep the QR modules sharp when scaled.
+        Drawable qr = ((ImageView) findViewById(R.id.iv_about_official_qr)).getDrawable();
+        if (qr instanceof BitmapDrawable) {
+            ((BitmapDrawable) qr).setFilterBitmap(false);
+        }
+
+        findViewById(R.id.btn_about_copy_report).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Toast.makeText(SettingsActivity.this, copyErrorReport()
+                        ? R.string.about_report_copied : R.string.about_report_copy_failed,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private String appNameAndVersion() {
+        String name = "?";
+        int code = 0;
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            name = info.versionName;
+            code = info.versionCode;
+        } catch (Exception ignored) {
+        }
+        return getString(R.string.about_app_name_version_format,
+                getString(R.string.app_name), name, code);
+    }
+
+    private boolean copyErrorReport() {
+        try {
+            String report = ErrorReport.build(appNameAndVersion(),
+                    "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
+                    getString(R.string.about_report_device_format, Build.MANUFACTURER, Build.MODEL),
+                    readCrashLog());
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard == null) {
+                return false;
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), report));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Reads at most {@link ErrorReport#MAX_CRASH_CHARS} characters; null if there is no readable log. */
+    private String readCrashLog() {
+        File file = StorageLocator.getCrashLogFile(this);
+        if (!file.isFile()) {
+            return null;
+        }
+        char[] buffer = new char[ErrorReport.MAX_CRASH_CHARS];
+        int length = 0;
+        try (Reader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) {
+            int n;
+            while (length < buffer.length
+                    && (n = reader.read(buffer, length, buffer.length - length)) != -1) {
+                length += n;
+            }
+        } catch (IOException e) {
+            return null;
+        }
+        return new String(buffer, 0, length);
     }
 
     @Override

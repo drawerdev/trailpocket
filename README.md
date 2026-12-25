@@ -1,91 +1,264 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# TrailPocket
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="">
+</p>
 
-完全オフラインで動作する、Android 向けの軽量地図・検索・経路案内アプリです（Android 4.4 / API 19 〜 Android 16 / API 36 対応）。
+<h1 align="center">TrailPocket (トレイルポケット)</h1>
+
+<p align="center">
+  Offline map, search and walking or cycling routes for old Android phones.<br>
+  古い Android のための、通信しない地図。検索と、徒歩・自転車の道案内も。
+</p>
+
+<p align="center">
+  <strong>Free · No ads · No network access · Android 4.4+ · 0.7 MB · GPL-3.0-or-later</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/drawerdev/trailpocket/releases/latest"><strong>Download APK</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://drawerdev.github.io/#trailpocket"><strong>Website</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#日本語"><strong>日本語</strong></a>
+</p>
 
 ---
 
-## 本物の見分け方（都道府県別配布ファイルの検証 / Verify Downloads First）
+## English
 
-TrailPocket 向けに配布する地図データファイル（`.map` / `.poi` / `.zip`）は、導入前に必ず配布元ページおよび **`SHA256SUMS.txt` で SHA-256 ハッシュ値を照合**してください。ハッシュが一致しないファイルは破損しているか、第三者により改変されている可能性があるため取り込まないでください。
+TrailPocket is an offline map for walking and cycling, from Android 4.4 up.
+Put a map file on the phone once, and the map, the search and the routes all work without a connection.
+It is written in plain Java with the standard Android View toolkit, and is made to stay light on old phones and small screens.
 
-- **更新方針**: **更新は不定期**です（特定周期での自動更新・継続配信は約束しません）。
-- **データ日付とライセンス表記**: 各ファイルには **データ日付（例：`2026-11` 時点）** と `© OpenStreetMap contributors (ODbL 1.0)` をファイル内ヘッダおよび `manifest.json` に持たせています。アプリ内の「オフライン地図・データ管理」画面でも確認できます。
-- **配布ファイル整理方針**: GitHub Releases には旧版を無制限に積み上げ続けず、最新版リリースへ整理・置換します。
+- Shows OpenStreetMap maps (Mapsforge `.map` files), in light, dark and e-ink colours.
+- Searches inside the map file: stations, bus stops, shops, toilets, and evacuation, water and medical places. Also reads coordinates and Plus Codes.
+- Finds walking and cycling routes along the roads in the map, with turn directions and voice.
+- Records tracks and saves places as GPX.
+- No GPS signal? Set "I am here" by hand on the map.
+- No ads, no tracking. No network use at all (no INTERNET permission). Your location never leaves the phone.
+- English and Japanese.
 
-### SHA-256 の確認例
+> **In a disaster**, always use official evacuation information too. The evacuation, water and medical places come from OpenStreetMap, which does not list every one of them, and some may be out of date.
 
-**Windows (PowerShell):**
-```powershell
-Get-FileHash .\13_tokyo.map -Algorithm SHA256
-# SHA256SUMS.txt 内の該当行と一致することを確認
+### Download
+
+Get it from <https://drawerdev.github.io/> or this repository's Releases.
+Each release lists the APK's SHA-256 and the signing certificate's SHA-256 fingerprint.
+Copies from anywhere else may be fake.
+
+On Android 4.x, download the APK on a PC or another phone, then copy it to the device.
+
+### Getting a map
+
+No maps are included. TrailPocket cannot download them itself, because it does not use the network.
+
+1. In the app, open the map data screen and tap "Get Maps in Browser". Your browser opens the download. The regional maps of Japan (from the Mapsforge project) are about 60 to 300 MB each; other countries are in the same list.
+2. When the download has finished, tap "Import" and pick the file (`.map`, or a `.zip` with one inside).
+
+- Use Wi-Fi, and keep the screen on until the download ends. Newer Android versions may stop a large download when the screen is off.
+- Keep free space of 2 to 3 times the file size.
+- If the phone cannot open the download page, download the file on a PC and copy it to the phone.
+- A `.poi` file is optional. It adds details such as opening hours to the search.
+
+### Routes
+
+- The built-in router uses the roads in the map file, up to about 25 km in a straight line. On phones with little memory it may stop earlier and show a straight line to the goal instead.
+- Longer routes and climbs need the separate [BRouter](https://brouter.de/brouter/) app and its data files.
+- Voice needs a text-to-speech engine on the phone.
+
+### Designed for
+
+Runs on Android 4.4, 5, 6, 7, 8, 9, 10 and later (KitKat, Lollipop, Marshmallow, Nougat, Oreo, Pie and later). One APK.
+
+| | |
+|---|---|
+| minSdk | 19 (Android 4.4) |
+| targetSdk | 36 (Android 16) |
+
+### Permissions
+
+| Permission | Why |
+|---|---|
+| `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Showing where you are, and guiding you. You can refuse and still use the map and the search. |
+| `ACCESS_LOCATION_EXTRA_COMMANDS` | "Trigger A-GPS Assist" asks Android to refresh its GPS helper data, so the first fix comes sooner. Android itself may use the network for that; TrailPocket does not. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | Keeping the guidance and the track going when the screen is off or you leave the app. |
+| `POST_NOTIFICATIONS` | The notification during guidance (Android 13 and later). |
+
+### Tested by the author
+
+| Device | Android | How | What was checked | Date |
+|---|---|---|---|---|
+| Vodafone VFD 200 | 5.1 | real phone | The maps of Shikoku and Kanto, fast zooming and moving, routes inside Tokyo (about 12 seconds from Tokyo station to Ikebukuro) | 2026-11 |
+
+Not checked on a real phone yet: Android 4.4, and Android 6 and later.
+
+### Reports from users
+
+| Device | Android | Result | Report | Date |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+Does it work on your phone? Tell us with the "Device report" issue form, or the form at <https://drawerdev.github.io/>.
+
+### Build
+
+Requirements: JDK 21 and the Android SDK (set `sdk.dir` in `local.properties`
+or the `ANDROID_HOME` environment variable).
+
+```sh
+./gradlew assembleDebug
+./gradlew test
+./gradlew lint
 ```
 
-**macOS / Linux:**
-```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing
-# macOS の場合は: shasum -a 256 13_tokyo.map
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The specification is in [SPECIFICATION.md](SPECIFICATION.md) and the design in [DESIGN.md](DESIGN.md) (both Japanese).
+[tools/prefecture-maps](tools/prefecture-maps/README.md) is a script that cuts a map of Japan into prefectures.
+
+### Report a problem
+
+Use "Copy error report" at the bottom of Settings, then open an issue at
+<https://github.com/drawerdev/trailpocket/issues>.
+
+Found a security problem? Please do not open a public issue. See [SECURITY.md](.github/SECURITY.md).
+
+### License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Maps are drawn with [Mapsforge](https://github.com/mapsforge/mapsforge) (LGPL-3.0).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License (ODbL) 1.0.
+
+AI is used in development.
+
+### Other apps by drawerdev
+
+- [Mataoto](https://github.com/drawerdev/mataoto) — Turn an old Android phone into a music player worth looking at. (Android 5.0+)
+- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — A light music player and home screen for old Android phones. (Android 2.1–14)
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old Android phones. (Android 2.1+)
+- [HauntChat](https://github.com/drawerdev/hauntchat) — AI chat for old Android phones. Start free, or bring your own key. (Android 2.3–17 / BlackBerry 10)
+
+See <https://drawerdev.github.io/> for the full list.
+
+### Support
+
+If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawerdev) (optional, changes nothing in the app).
+
+---
+
+## 日本語
+
+TrailPocket（トレイルポケット）は、散歩と自転車のための、通信しない地図です。Android 4.4 から動きます。
+地図のファイルを一度入れれば、地図・検索・道案内のどれも、電波の無い所で使えます。
+Java と Android の標準の部品（View）で書いていて、古い端末や小さい画面でも軽く動くように作っています。
+
+- OpenStreetMap の地図（Mapsforge の `.map` ファイル）を表示します。明るい色・暗い色・電子ペーパー向けの 3 つ。
+- 地図の中を検索します: 駅、バス停、店、トイレ、避難・水・病院。座標と Plus Code も読めます。
+- 地図の道に沿って徒歩と自転車の経路をさがし、曲がる所を画面と音声で案内します。
+- 移動の記録と、場所の保存（GPX）。
+- GPS が入らないときは、地図の上で「ここにいる」を手で決められます。
+- 広告・追跡なし。通信もしません（INTERNET の権限なし）。位置は端末の外へ出ません。
+- 英語と日本語。
+
+> **災害のとき**は、必ず公式の避難情報（自治体の広報・ハザードマップなど）と一緒に使ってください。避難・水・病院の場所は OpenStreetMap の登録によります。載っていない所や、古い情報もあります。
+
+### 入手
+
+<https://drawerdev.github.io/> か、このリポジトリの Releases から入れてください。
+各リリースに、APK の SHA-256 と、署名の証明書の指紋（SHA-256）を載せています。
+ほかの場所から入れたものは、偽物の可能性があります。
+
+Android 4.x では、PC や別のスマホで APK を保存してから、端末へ送ってください。
+
+### 地図の入れ方
+
+地図は入っていません。TrailPocket は通信しないので、自分では取りに行けません。
+
+1. アプリの地図データの画面で「ブラウザで地図を入手」を押すと、端末のブラウザで地図のページが開きます。日本の地方ごとの地図（Mapsforge のプロジェクトの物）は、1 つおよそ 60〜300 MB です。ほかの国の地図も同じ一覧から選べます。
+2. 取り終わったら「取り込み」を押し、ファイル（`.map` か、中に `.map` のある `.zip`）を選びます。
+
+- Wi-Fi を使い、終わるまで画面をつけたままにしてください。新しい Android では、画面を消すと大きいダウンロードが止まることがあります。
+- 空き容量は、ファイルの 2〜3 倍を見てください。
+- 端末でページを開けないときは、PC で取ってから端末へ送ってください。
+- `.poi` ファイルは無くても使えます。入れると、営業時間などの詳しい情報も検索に出ます。
+
+### 経路について
+
+- 内蔵の経路さがしは、地図の中の道を使い、直線でおよそ 25 km までです。メモリの少ない端末では、もっと手前で止め、目的地への直線を出すことがあります。
+- もっと長い経路や、上り下りを知りたいときは、別のアプリ [BRouter](https://brouter.de/brouter/) とそのデータが要ります。
+- 音声には、端末の読み上げのエンジンが要ります。
+
+### 設計の対象
+
+Android 4.4・5・6・7・8・9・10 以降で動くように作っています（KitKat・Lollipop・Marshmallow・Nougat・Oreo・Pie 以降）。APK は 1 本です。
+
+| | |
+|---|---|
+| minSdk | 19（Android 4.4） |
+| targetSdk | 36（Android 16） |
+
+### 権限
+
+| 権限 | 使う理由 |
+|---|---|
+| `ACCESS_FINE_LOCATION`・`ACCESS_COARSE_LOCATION` | 今いる場所を出し、道を案内する。断っても、地図と検索は使えます。 |
+| `ACCESS_LOCATION_EXTRA_COMMANDS` | 「A-GPS 補助データ更新を実行」で、GPS の補助のデータの更新を Android に頼み、最初の位置を早く出す。そのとき Android 自身が通信することがあります。TrailPocket は通信しません。 |
+| `FOREGROUND_SERVICE`・`FOREGROUND_SERVICE_LOCATION` | 画面を消したりアプリを離れたりしても、案内と記録を続ける。 |
+| `POST_NOTIFICATIONS` | 案内しているあいだの通知（Android 13 以降）。 |
+
+### 作者が確かめた範囲
+
+| 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
+|---|---|---|---|---|
+| Vodafone VFD 200 | 5.1 | 実機 | 四国と関東の地図、速いズームと移動、東京の中の経路（東京駅から池袋まで約 12 秒） | 2026-11 |
+
+実機ではまだ確かめていないもの: Android 4.4 と、Android 6 以降。
+
+### 利用者の報告
+
+| 機種 | Android | 結果 | 報告 | 日付 |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+お使いの端末で動きましたか？ Issue の「動作の報告」か、<https://drawerdev.github.io/> のフォームで知らせてください。
+
+### ビルド
+
+必要なもの: JDK 21 と Android SDK（`local.properties` の `sdk.dir` か、環境変数 `ANDROID_HOME` で場所を指定）。
+
+```sh
+./gradlew assembleDebug
+./gradlew test
+./gradlew lint
 ```
 
----
+APK は `app/build/outputs/apk/debug/app-debug.apk` にできます。
+仕様は [SPECIFICATION.md](SPECIFICATION.md)、設計は [DESIGN.md](DESIGN.md) に書いています。
+[tools/prefecture-maps](tools/prefecture-maps/README.md) は、日本の地図を都道府県ごとに切り分ける道具です。
 
-## 防災まわりの重要な注意（Disclaimer）
+### 問題の報告
 
-> **OSM データに基づく。公式の避難情報と併用すること。**
+設定の一番下の「エラー報告をコピー」を押してから、
+<https://github.com/drawerdev/trailpocket/issues> に書いてください。
 
-緊急検索（「緊急（避難・水・病院）」）や地図上の避難場所・給水所・医療機関等は OpenStreetMap（OSM）の登録データに基づきます。地域によって登録の網羅性・最新性にばらつきがあり、検索結果が 0 件となる場合もあります。災害時・避難時は **必ず自治体・公的機関が発表する公式の避難情報（ハザードマップ・防災無線・自治体広報等）と併用** してください。
+セキュリティの問題は、公開の issue に書かず、[SECURITY.md](.github/SECURITY.md) の方法で知らせてください。
 
----
+### ライセンス
 
-## 主な特徴とプロジェクト制約
+GPL-3.0-or-later。[LICENSE](LICENSE) と [NOTICE](NOTICE) を見てください。
+地図は [Mapsforge](https://github.com/mapsforge/mapsforge)（LGPL-3.0）で描いています。
+地図のデータは © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、Open Database License (ODbL) 1.0。
 
-1. **完全オフライン維持 (`INTERNET` 権限なし)**
-   - `AndroidManifest.xml` に `INTERNET` 権限を一切持ちません。外部サイト（地図ダウンロード、OSM 著作権ページ）を開く場合のみ `Intent.ACTION_VIEW` で端末の外部ブラウザを起動します。
-2. **需要ベースのスポットライト検索 & 地域プロファイル**
-   - 店種別ではなく欲しい目的別にチップを分類：**「食料・日用品」「交通」「トイレ」「緊急（避難・水・病院）」「保存済み」**。
-   - **設定 > スポットライト地域プロファイル** で `自動 / 日本向け / 世界標準` を切り替え可能。日本向けプロファイルではコンビニ・スーパーに加え、個人商店・キオスク・直売所（`shop=farm`）・市場・道の駅（`services=michinoeki`）・給水所・公民館等を広く検索します。
-   - 検索結果が 0 件の場合も、自動で段階的に範囲を広げ、それでも登録がない場合は「この範囲には登録がありません」と検索範囲円とともに正直に表示します（OSM データの未登録をアプリの不具合に見せません）。
-3. **都度インポート時の空き容量チェック**
-   - 地図の取り込み前（特に `.zip`）に必要な空き容量を検査し、容量不足による途中失敗を防止します。
+開発に AI を使っています。
 
----
+### drawerdev のほかのアプリ
 
-## 大容量ファイルのダウンロード案内（重要）
+- [Mataoto](https://github.com/drawerdev/mataoto) — 古い Android を、眺めて楽しい音楽専用機に。（Android 5.0+）
+- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — 古い Android のための、ホーム画面にもなる軽い音楽プレイヤー。（Android 2.1–14）
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — 古い Android のための、通信しない 2 段階認証（TOTP）。（Android 2.1+）
+- [HauntChat](https://github.com/drawerdev/hauntchat) — 古い Android で使える AI チャット。無料で始められます。自分のキーも使えます。（Android 2.3–17 / BlackBerry 10）
 
-地図データのダウンロード自体は外部ブラウザが行います。近年の Android では省電力（電池最適化）や画面消灯により大容量ファイルのダウンロードが途中停止することがあるため、以下を守ってダウンロードしてください。
+一覧は <https://drawerdev.github.io/> にあります。
 
-- **画面をつけたままにする**（ダウンロード完了までスリープさせない）
-- **ブラウザの電池設定を「制限なし」にする**
-- **Wi-Fi 環境を推奨**（数百 MB 〜 1 GB 超のため）
-- **端末の空き容量はファイルサイズの 2〜3 倍を確保する**（`.zip` 取り込み時は展開中に一時的な二重容量が必要になります）
+### 応援
 
----
-
-## 都道府県別分割マップ（小分け配布）の設計
-
-都道府県単位でファイルを配布する場合に「県境をまたぐ経路案内が途切れる」小分け固有の弱点を防ぐため、`tools/prefecture-maps/` では以下の仕様で切り出しを行います。
-
-- **約 4 km の境界バッファ（重なり）**: 各都道府県の切り出し領域を境界から約 4 km 外側まで重ね、`osmium extract --strategy=complete_ways` で完全な道路ポリラインを保持します。
-- **県境またぎルート対応**: 隣接する 2 県の `.map` ファイルを端末に両方取り込んだ状態では、内蔵 A\* ルーター（`RoadGraphRouter`）が重複エッジを統合しながら県境をまたぐルートを探索します（[RoadGraphRouterTest.java](app/src/test/java/io/github/drawerdev/pathpocket/core/RoadGraphRouterTest.java) で自動テスト済み）。
-- **謙虚な Geofabrik 取得**: [Geofabrik Download Guidelines](https://osm-internal.download.geofabrik.de/) に準拠し、`japan-latest.osm.pbf` 単一ファイルを ETag / `If-Modified-Since` / MD5 キャッシュ・リダイレクト追従・明示的な `User-Agent` 付きで謙虚に取得する仕組みを用意しています（詳細は [tools/prefecture-maps/README.md](tools/prefecture-maps/README.md)）。
-
----
-
-## 帰属表記・ライセンス（Attribution & Licenses）
-
-- **地図・POI データ**: **© OpenStreetMap contributors** — Licensed under the **Open Database License (ODbL 1.0)** ([https://www.openstreetmap.org/copyright](https://www.openstreetmap.org/copyright))
-- **地図描画・POI・経路エンジン基盤**: Mapsforge (`LGPL-3.0-or-later`)
-- **TrailPocket アプリ本体**: **GPL-3.0-or-later**（全ソースファイルの先頭に `SPDX-License-Identifier: GPL-3.0-or-later` を記載）
-
-アプリ内では地図画面左下の `© OSM contributors (ODbL)` バッジ、または **設定 > ライセンス・防災注意** から、帰属表記・ロード中 `.map` ファイルのデータ日付・防災注意を確認できます。
-
----
-
-## 開発・ビルド方法
-
-Java 8 ソース互換（ラムダ式・メソッド参照・`java.util.stream`・`java.time` は不使用、`core/` パッケージは `android.*` / `org.mapsforge.*` に依存しません）。
-
-```powershell
-.\gradlew.bat test
-.\gradlew.bat assembleDebug
-```
+気に入ったら、[OFUSE](https://ofuse.me/drawerdev) で drawerdev を応援できます（任意。アプリの機能は変わりません）。

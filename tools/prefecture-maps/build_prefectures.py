@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 DEFAULT_SOURCE_URL = "https://download.geofabrik.de/asia/japan-latest.osm.pbf"
-DEFAULT_USER_AGENT = "TrailPocket-PrefectureBuilder/1.0 (+https://github.com/drawerdev/pathpocket; offline-map-builder)"
+DEFAULT_USER_AGENT = "TrailPocket-PrefectureBuilder/1.0 (+https://github.com/drawerdev/trailpocket; offline-map-builder)"
 KM_PER_DEGREE_LAT = 111.32
 
 
