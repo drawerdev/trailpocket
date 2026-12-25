@@ -18,6 +18,9 @@ TrailPocket 向けに 47 都道府県別の Mapsforge `.map` を生成するパ�
 4. **チェックサムと旧版リリース整理**
    - 出力先に `SHA256SUMS.txt` と `manifest.json` を同時出力します。
    - GitHub Actions（`.github/workflows/build-prefecture-maps.yml`）は手動実行（`workflow_dispatch`・**不定期更新**）とし、古いリリースが溜まらないよう旧タグを整理して最新ローリングリリース（`prefectures-latest`）に集約します。
+5. **地図に入れる場所の種類（`tag-mapping.xml`）**
+   - 初期設定の一覧にはコンビニ、ドラッグストア、診療所などが無く、検索に出ません。`TRAILPOCKET` と書いた 2 か所で足しています。
+   - アプリのカテゴリー（`SpotlightProfile.java`）に種類を足すときは、ここにも足します。
 
 ## ローカル実行・Dry-Run
 

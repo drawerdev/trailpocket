@@ -229,6 +229,7 @@ def run_build(args):
             "type=hd",
             f"comment={header_comment}",
             "preferred-languages=ja,en",
+            f"tag-conf-file={os.path.join(script_dir, 'tag-mapping.xml')}",
         ]
 
         if args.dry_run:
