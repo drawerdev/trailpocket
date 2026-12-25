@@ -95,6 +95,7 @@
     <string name="location_banner_gps_off">GPS is off. Location comes only from the network and may be rough.</string>
     <string name="location_banner_searching">Searching for GPS satellites. Outdoors with open sky this goes faster.</string>
     <string name="location_banner_searching_sats">Searching for GPS satellites (using %1$d of %2$d in view). Outdoors with open sky this goes faster.</string>
+    <string name="location_banner_network_meanwhile">Until then the marker comes from Wi-Fi and the like (about ±%1$d m).</string>
     <string name="location_banner_rough">Rough location (about ±%1$d m).</string>
     <string name="location_banner_stale">The marker shows where you were %1$s, not where you are now.</string>
     <string name="location_banner_stale_unknown">The marker shows an old position of unknown age, not where you are now.</string>

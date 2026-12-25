@@ -2474,7 +2474,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         int status = manual ? LocationStatus.MANUAL : LocationStatus.OK;
         if (permitted) {
             boolean fineGranted = !ApiCompat.isAtLeast(23) || Api23Permission.hasFineLocationPermission(this);
-            status = LocationStatus.status(manual, sources, navSession.isLocationListening(), fineGranted,
+            boolean needGps = navSession.isNavActive() || navSession.isStandaloneRecording();
+            status = LocationStatus.status(manual, needGps, sources, navSession.isLocationListening(), fineGranted,
                     NavigationSession.isGpsEnabled(this), navSession.getLastGpsFixArrivalMs(),
                     hasFix, navSession.getLastLocElapsedMs(), navSession.getLastKnownAcc(), nowMs);
         }
@@ -2512,6 +2513,10 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                     text.append(getString(R.string.location_banner_searching_sats, used, visible));
                 } else {
                     text.append(getString(R.string.location_banner_searching));
+                }
+                if (hasFix && !stale && navSession.getLastLocElapsedMs() > navSession.getLastGpsFixArrivalMs()) {
+                    text.append('\n').append(getString(R.string.location_banner_network_meanwhile,
+                            Math.round(navSession.getLastKnownAcc())));
                 }
                 break;
             }

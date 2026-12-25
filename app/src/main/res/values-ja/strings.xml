@@ -95,6 +95,7 @@
     <string name="location_banner_gps_off">GPS がオフです。位置はネットワークからだけで、粗いことがあります。</string>
     <string name="location_banner_searching">GPS の衛星を探しています。空の開けた屋外だと早く見つかります。</string>
     <string name="location_banner_searching_sats">GPS の衛星を探しています（見える %2$d 個のうち %1$d 個を使用）。空の開けた屋外だと早く見つかります。</string>
+    <string name="location_banner_network_meanwhile">今の位置は Wi-Fi などから出しています（±%1$d m ほど）。</string>
     <string name="location_banner_rough">おおよその位置です（±%1$d m ほど）。</string>
     <string name="location_banner_stale">印は %1$sの位置です。今の位置ではありません。</string>
     <string name="location_banner_stale_unknown">印はいつのものか分からない古い位置です。今の位置ではありません。</string>
