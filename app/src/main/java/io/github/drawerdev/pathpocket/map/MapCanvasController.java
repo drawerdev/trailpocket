@@ -40,7 +40,7 @@ import org.mapsforge.map.layer.Layers;
 import org.mapsforge.map.layer.TilePosition;
 import org.mapsforge.map.layer.cache.InMemoryTileCache;
 import org.mapsforge.map.layer.cache.TileCache;
-import org.mapsforge.map.layer.labels.ThreadedLabelLayer;
+import org.mapsforge.map.layer.labels.LabelLayer;
 import org.mapsforge.map.layer.overlay.Marker;
 import org.mapsforge.map.layer.overlay.Polyline;
 import org.mapsforge.map.layer.renderer.RendererJob;
@@ -62,6 +62,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import io.github.drawerdev.pathpocket.core.PlainNameMapFile;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.MapTapPolicy;
@@ -94,7 +95,7 @@ public final class MapCanvasController {
     private InMemoryTileCache inMemoryTileCache;
     private TileCache tileCache;
     private TileRendererLayer tileRendererLayer;
-    private ThreadedLabelLayer labelLayer;
+    private LabelLayer labelLayer;
     private MapDataStore dataStore;
     private final List<Polyline> routePolylines = new ArrayList<Polyline>();
     private final List<Marker> spotlightMarkers = new ArrayList<Marker>();
@@ -416,7 +417,7 @@ public final class MapCanvasController {
         List<MapFile> openedFiles = new ArrayList<MapFile>(mapFiles.size());
         for (int i = 0; i < mapFiles.size(); i++) {
             try {
-                openedFiles.add(new MapFile(mapFiles.get(i)));
+                openedFiles.add(new PlainNameMapFile(mapFiles.get(i)));
             } catch (Throwable ignored) {
             }
         }
@@ -677,7 +678,9 @@ public final class MapCanvasController {
         Layers layers = mapView.getLayerManager().getLayers();
         layers.add(0, tileRendererLayer);
         if (useSeparateLabelLayer && tileRendererLayer.getLabelStore() != null) {
-            labelLayer = new ThreadedLabelLayer(AndroidGraphicFactory.INSTANCE, tileRendererLayer.getLabelStore());
+            // Not ThreadedLabelLayer: up to 0.25.0 it asks for the names of an area only once, so
+            // names of tiles that finish drawing later never show until the map moves on.
+            labelLayer = new LabelLayer(AndroidGraphicFactory.INSTANCE, tileRendererLayer.getLabelStore());
             layers.add(1, labelLayer);
         }
         ensureOverlayOrder(layers);

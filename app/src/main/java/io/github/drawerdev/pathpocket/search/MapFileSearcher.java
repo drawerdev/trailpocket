@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import io.github.drawerdev.pathpocket.core.PlainNameMapFile;
 import io.github.drawerdev.pathpocket.core.GeoMath;
 import io.github.drawerdev.pathpocket.core.MapTapPolicy;
 import io.github.drawerdev.pathpocket.core.OsmPoiFormatter;
@@ -389,7 +390,7 @@ public final class MapFileSearcher {
             }
             MapFile mapFile = null;
             try {
-                mapFile = new MapFile(mapFiles.get(fIdx));
+                mapFile = new PlainNameMapFile(mapFiles.get(fIdx));
                 for (int rad = 0; rad <= maxRad; rad++) {
                     if (cancellationSignal != null && cancellationSignal.isCanceled()) {
                         return new ArrayList<SearchScorer.Candidate>();
@@ -542,7 +543,7 @@ public final class MapFileSearcher {
             List<File> files = StorageLocator.listFilesWithExtension(context, StorageLocator.DIR_MAPS, ".map");
             for (int i = 0; i < files.size(); i++) {
                 try {
-                    maps.add(new MapFile(files.get(i)));
+                    maps.add(new PlainNameMapFile(files.get(i)));
                 } catch (Throwable ignored) {
                 }
             }

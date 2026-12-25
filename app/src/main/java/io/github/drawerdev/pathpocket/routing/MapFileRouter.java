@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import io.github.drawerdev.pathpocket.core.PlainNameMapFile;
 import io.github.drawerdev.pathpocket.core.BookmarkItem;
 import io.github.drawerdev.pathpocket.core.Cancellation;
 import io.github.drawerdev.pathpocket.core.GeoMath;
@@ -163,7 +164,7 @@ public final class MapFileRouter {
             }
             MapFile mapFile = null;
             try {
-                mapFile = new MapFile(mapFiles.get(f));
+                mapFile = new PlainNameMapFile(mapFiles.get(f));
                 for (int t = 0; t < tiles.size(); t++) {
                     Tile tile = tiles.get(t);
                     if (!mapFile.supportsTile(tile)) {
