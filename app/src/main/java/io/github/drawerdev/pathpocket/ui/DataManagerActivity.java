@@ -66,20 +66,22 @@ public class DataManagerActivity extends Activity {
     private static final int REQ_IMPORT_BOOKMARKS = 2004;
     private static final String STATE_CHANGES = "has_changes";
 
-    public static final String URL_DIRECT_JAPAN_MAP = "https://download.mapsforge.org/maps/v5/asia/japan.map";
-    public static final String URL_JAPAN_KANTO = "https://download.mapsforge.org/maps/v5/asia/japan/kanto.map";
-    public static final String URL_JAPAN_KANSAI = "https://download.mapsforge.org/maps/v5/asia/japan/kansai.map";
-    public static final String URL_JAPAN_CHUBU = "https://download.mapsforge.org/maps/v5/asia/japan/chubu.map";
-    public static final String URL_JAPAN_KYUSHU = "https://download.mapsforge.org/maps/v5/asia/japan/kyushu.map";
-    public static final String URL_JAPAN_TOHOKU = "https://download.mapsforge.org/maps/v5/asia/japan/tohoku.map";
-    public static final String URL_JAPAN_CHUGOKU = "https://download.mapsforge.org/maps/v5/asia/japan/chugoku.map";
-    public static final String URL_JAPAN_HOKKAIDO = "https://download.mapsforge.org/maps/v5/asia/japan/hokkaido.map";
-    public static final String URL_JAPAN_SHIKOKU = "https://download.mapsforge.org/maps/v5/asia/japan/shikoku.map";
-    public static final String URL_MAPSFORGE_JAPAN_DIR = "https://download.mapsforge.org/maps/v5/asia/japan/";
-    public static final String URL_DIRECT_JAPAN_POI = "https://download.mapsforge.org/pois/asia/japan.poi";
-    public static final String URL_MAPSFORGE_ASIA = "https://download.mapsforge.org/maps/v5/asia/";
-    public static final String URL_MAPSFORGE_MAPS = "https://download.mapsforge.org/maps/v5/";
-    public static final String URL_MAPSFORGE_POIS = "https://download.mapsforge.org/pois/";
+    // The official Mapsforge server has limited bandwidth, so download from this mirror,
+    // which is linked from the official server's page.
+    public static final String URL_DIRECT_JAPAN_MAP = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan.map";
+    public static final String URL_JAPAN_KANTO = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kanto.map";
+    public static final String URL_JAPAN_KANSAI = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kansai.map";
+    public static final String URL_JAPAN_CHUBU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/chubu.map";
+    public static final String URL_JAPAN_KYUSHU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/kyushu.map";
+    public static final String URL_JAPAN_TOHOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/tohoku.map";
+    public static final String URL_JAPAN_CHUGOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/chugoku.map";
+    public static final String URL_JAPAN_HOKKAIDO = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/hokkaido.map";
+    public static final String URL_JAPAN_SHIKOKU = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/japan/shikoku.map";
+    public static final String URL_MAPSFORGE_ORIGINAL = "https://download.mapsforge.org/";
+    public static final String URL_DIRECT_JAPAN_POI = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/pois/asia/japan.poi";
+    public static final String URL_MAPSFORGE_ASIA = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/asia/";
+    public static final String URL_MAPSFORGE_MAPS = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/maps/v5/";
+    public static final String URL_MAPSFORGE_POIS = "https://ftp-stud.hs-esslingen.de/pub/Mirrors/download.mapsforge.org/pois/";
     public static final String URL_OPENANDROMAPS = "https://www.openandromaps.org/en/downloads";
     public static final String URL_BROUTER_SEGMENTS = "https://brouter.de/brouter/segments4/";
 
@@ -318,7 +320,8 @@ public class DataManagerActivity extends Activity {
                 activity.getString(R.string.data_source_mapsforge_maps),
                 activity.getString(R.string.data_source_mapsforge_pois),
                 activity.getString(R.string.data_source_openandromaps),
-                activity.getString(R.string.data_source_brouter)
+                activity.getString(R.string.data_source_brouter),
+                activity.getString(R.string.data_source_mapsforge_original)
         };
         return new AlertDialog.Builder(activity)
                 .setTitle(R.string.data_browser_chooser_title)
@@ -341,6 +344,8 @@ public class DataManagerActivity extends Activity {
                             openExternalBrowser(activity, URL_OPENANDROMAPS);
                         } else if (which == 7) {
                             openExternalBrowser(activity, URL_BROUTER_SEGMENTS);
+                        } else if (which == 8) {
+                            openExternalBrowser(activity, URL_MAPSFORGE_ORIGINAL);
                         }
                     }
                 })

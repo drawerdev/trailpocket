@@ -13,7 +13,7 @@ TrailPocket is an offline map for walking and cycling, from Android 4.4 up. Put 
 <b>What it does not do</b>
 <ul>
 <li>No ads, no tracking, and no network use (no INTERNET permission). Your location never leaves the phone.</li>
-<li>No maps are included. You download a map file with a browser first (the regional maps of Japan are about 60 to 300 MB).</li>
+<li>No maps are included. You download a map file with a browser first (the regional maps of Japan are about 80 to 480 MB).</li>
 <li>In a disaster, use it together with official evacuation information. OpenStreetMap does not list every place.</li>
 </ul>
 
