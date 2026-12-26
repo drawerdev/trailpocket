@@ -22,6 +22,17 @@
   <a href="#日本語"><strong>日本語</strong></a>
 </p>
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Restaurants on the map">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Walking route">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="Search results">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="Dark colours">
+</p>
+
+<p align="center">
+  <sub>Screenshots: Sony Xperia Z5 Compact (SO-02H), Android 7.0. From the left: restaurants on the map, a walking route, search results, dark colours. The position (Ueno, Tokyo) is set by hand. Map data © OpenStreetMap contributors.</sub>
+</p>
+
 ---
 
 ## English
