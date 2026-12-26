@@ -32,10 +32,10 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       all: ${{ steps.matrix.outputs.all }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Bring back the downloads of the last run
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: source
           key: prefecture-map-sources-${{ github.run_id }}
@@ -72,7 +72,7 @@ jobs:
       # The cache rather than an artifact: about 3.5 GB is over the artifact quota of a private
       # repository.
       - name: Hand the sources to the build jobs
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: source
           key: prefecture-map-sources-${{ github.run_id }}
@@ -86,9 +86,9 @@ jobs:
       max-parallel: 16
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: source
           key: prefecture-map-sources-${{ github.run_id }}
@@ -115,7 +115,7 @@ jobs:
           python3 tools/prefecture-maps/build_prefectures.py build --code "$CODE" \
             --source-dir source --work-dir "$RUNNER_TEMP/pp-work" --out-dir dist --buffer-km "$BUFFER_KM"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: map-${{ matrix.slug }}
           path: dist
@@ -127,9 +127,9 @@ jobs:
     needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: map-*
           path: dist
@@ -141,7 +141,7 @@ jobs:
         run: |
           python3 tools/prefecture-maps/build_prefectures.py collect dist --out-dir manifest --codes "$CODES"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: manifest
           path: manifest
@@ -155,13 +155,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: map-*
           path: dist
           merge-multiple: true
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: manifest
           path: dist
