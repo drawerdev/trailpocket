@@ -124,7 +124,7 @@
     <string name="data_step_poi_ok">[完了] 2. 施設検索DB (.poi)</string>
     <string name="data_step_poi_missing">[任意] 2. 高速検索用 .poi を取り込む</string>
     <string name="data_step_brouter_ok">[完了] 3. BRouter 経路案内アプリ</string>
-    <string name="data_step_brouter_missing">[未導入] 3. BRouter + %1$s を導入</string>
+    <string name="data_step_brouter_missing">[1 のあと] 3. 経路探索: 地図を取り込むと使えます（BRouter は任意）</string>
     <string name="data_rd5_needed_fmt">この場所に必要な BRouter ファイル: %1$s</string>
     <string name="data_copy_rd5">ファイル名をコピー</string>
     <string name="data_rd5_copied">コピーしました: %1$s</string>
@@ -186,7 +186,7 @@
     <string name="data_gpx_stats_fmt">%1$s • %2$d点</string>
     <string name="data_none">なし</string>
     <string name="data_brouter_status_ok">BRouter: 導入済み</string>
-    <string name="data_brouter_status_missing">BRouter: 未導入（オフライン経路案内には BRouter が必要です）</string>
+    <string name="data_brouter_status_missing">経路探索: 地図を取り込むと使えます。BRouter は任意で、25km超の長距離や高低差グラフに使います。</string>
     <string name="data_import_success">取り込み完了: %1$s</string>
     <string name="data_import_zip_count">ZIPから %1$d 件取り込みました（%2$s）</string>
     <string name="data_import_failed">取り込み失敗: %1$s</string>

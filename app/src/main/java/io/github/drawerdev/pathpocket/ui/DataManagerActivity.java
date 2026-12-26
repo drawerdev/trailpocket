@@ -423,8 +423,8 @@ public class DataManagerActivity extends Activity {
             txtStepBrouter.setText(getString(R.string.data_step_brouter_builtin, computedRd5Name));
             txtStepBrouter.setTextColor(okColor);
         } else {
-            txtStepBrouter.setText(getString(R.string.data_step_brouter_missing, computedRd5Name));
-            txtStepBrouter.setTextColor(todoColor);
+            txtStepBrouter.setText(R.string.data_step_brouter_missing);
+            txtStepBrouter.setTextColor(secondaryColor);
         }
     }
 

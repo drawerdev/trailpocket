@@ -127,7 +127,7 @@
     <string name="data_step_poi_ok">[OK] 2. POI search database (.poi) installed</string>
     <string name="data_step_poi_missing">[OPTIONAL] 2. Import .poi database for full search</string>
     <string name="data_step_brouter_ok">[OK] 3. BRouter offline routing app ready</string>
-    <string name="data_step_brouter_missing">[TODO] 3. Install BRouter + segment %1$s</string>
+    <string name="data_step_brouter_missing">[AFTER 1] 3. Routing: ready once you import a map (BRouter is optional)</string>
     <string name="data_rd5_needed_fmt">Needed BRouter .rd5 tile here: %1$s</string>
     <string name="data_copy_rd5">Copy name</string>
     <string name="data_rd5_copied">Copied: %1$s</string>
@@ -189,7 +189,7 @@
     <string name="data_gpx_stats_fmt">%1$s • %2$d pts</string>
     <string name="data_none">None</string>
     <string name="data_brouter_status_ok">BRouter: Installed</string>
-    <string name="data_brouter_status_missing">BRouter: Not installed (required for offline turn-by-turn routes)</string>
+    <string name="data_brouter_status_missing">Routing: Works once you import a map. BRouter is optional, for >25 km (16 mi) &amp; elevation.</string>
     <string name="data_import_success">Imported: %1$s</string>
     <string name="data_import_zip_count">Imported %1$d files from %2$s</string>
     <string name="data_import_failed">Import failed: %1$s</string>
