@@ -902,6 +902,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 sheetBasePadR + insetR,
                 sheetBasePadB + insetB
         );
+        // The map runs under the navigation bar on Android 15+; keep the scale bar above it.
+        mapView.getMapScaleBar().setMarginVertical(insetB);
         updateControlsInsetsMargin();
     }
 
