@@ -37,7 +37,7 @@
 アプリは通信しないので、`DataManagerActivity` と初回オンボーディングカードから、外部ブラウザに直リンクを渡す。複数の `.map` を入れた場合は `MultiMapDataStore` により自動合成して描画・検索・道路ルート計算を行う。
 
 1. **日本の県別の地図（48 個。`core/PrefectureMaps`、`assets/maps/prefectures.tsv`）**: 日本 → 8 地方 → 県の順に選ぶ。東京の島（伊豆諸島・小笠原）は `13_tokyo_islands` として別にする。
-   - 置き場所は `drawerdev/trailpocket-maps` の Releases。`tools/prefecture-maps` と `.github/workflows/build-prefecture-maps.yml` で作る（不定期・手動）。
+   - 置き場所は `drawerdev/trailpocket-maps` の Releases。`tools/prefecture-maps` と、`drawerdev/trailpocket-maps` の `.github/workflows/build-prefecture-maps.yml` で作る（不定期・手動）。
    - コンビニ・ドラッグストアなどの店と、海岸線（海と陸）のデータを足してある。範囲は四角で、隣の県と重なる。
    - 試しに作った大きさ: 東京 207 MB、北海道 170 MB、神奈川 164 MB、沖縄 28 MB、東京の島 8 MB。
    - Android 7.1 より前の標準ブラウザは、証明書の警告で開けないことがある。その端末では Firefox か PC を使うよう案内する。
