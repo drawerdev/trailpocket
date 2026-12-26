@@ -324,14 +324,13 @@ io.github.drawerdev.pathpocket
 
 ---
 
-## 9. 地図小分け配信・初期マップ内蔵に関する保留枠・次案メモ（v1.3 追記）
+## 9. 地図小分け配信・初期マップ内蔵に関する保留枠のメモ
 
-> 詳細な全体仕様は [SPECIFICATION.md](SPECIFICATION.md) を参照。現在は Mapsforge 公式の日本 8 地方分割マップ（`kanto.map`〜`shikoku.map`：約 60MB〜300MB）の 1 タップ直リンク導入までを実装済みとし、以下の 3 項目は保留枠・次案として記録する。
+> 詳細な全体仕様は [SPECIFICATION.md](SPECIFICATION.md) を参照。日本の県別と地方別、ほかの国の地図への直リンクは実装済み。残りの 2 項目は保留枠として記録する。
 
 1. **【保留枠①（案1採用・現在は実装しない）】8地方直リンク ＋ BBBike Extract（市区町村・任意範囲 1MB〜15MB 切り出し）リンク追加**
    - 自分の市区町村や数km四方だけを数MBで入手したいユーザー向けに、`https://extract.bbbike.org/?format=mapsforge-osm.zip`（および主要都市プリセット）へのリンクを選択肢に追加する（ダウンロードした `.zip` は `FileImporter` でそのまま自動展開・配置可能）。
-2. **【次案（案2・次期フェーズ計画）】GitHub Releases での「47都道府県別 `.map`（約 5MB〜45MB）」自作・直リンク配布**
-   - Geofabrik の `.osm.pbf` と都道府県 `.poly` から Osmosis + `mapsforge-map-writer` で 47 都道府県別 `.map`（東京都 約45MB、大阪府 約35MB、地方県 約5〜15MB）を GitHub Actions で自動生成し、GitHub Releases（サーバー代 0 円）の直リンクとしてアプリ内ダイアログから 1 タップ選択できるようにする。
+2. **【実装済み】県別の `.map` の自作・直リンク配布**: 48 個（東京の島を別にする）。詳細は [SPECIFICATION.md](SPECIFICATION.md) の 2.1 と [tools/prefecture-maps](tools/prefecture-maps/README.md)。
 3. **【保留枠②（案3-1採用・現在は実装しない）】APK `assets/` への「日本全国・広域ベースマップ（数MB）」初期内蔵**
    - 全国の海岸線・都道府県境・主要市区町村名・主要国道・主要鉄道のみを収録した軽量な日本全国広域ベースマップをアプリに初期内蔵し、外部 `.map` ダウンロード前の初回起動直後から日本中どこでも白紙にならないようにする（後から地域別 `.map` を追加すると `MultiMapDataStore` でシームレスに重畳される）。
 

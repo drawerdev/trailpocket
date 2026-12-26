@@ -65,7 +65,7 @@ No maps are included. TrailPocket cannot download them itself, because it does n
 
 ### Routes
 
-- The built-in router uses the roads in the map file, up to about 25 km in a straight line. On phones with little memory it may stop earlier and show a straight line to the goal instead.
+- The built-in router uses the roads in the map file, up to about 25 km in a straight line. For a goal farther than that, the app says so and shows a straight line to it. On phones with little memory it may stop earlier and show a straight line to the goal instead.
 - Longer routes and climbs need the separate [BRouter](https://brouter.de/brouter/) app and its data files.
 - Voice needs a text-to-speech engine on the phone.
 
@@ -92,8 +92,12 @@ Runs on Android 4.4, 5, 6, 7, 8, 9, 10 and later (KitKat, Lollipop, Marshmallow,
 | Device | Android | How | What was checked | Date |
 |---|---|---|---|---|
 | Vodafone VFD 200 | 5.1 | real phone | The maps of Shikoku and Kanto, fast zooming and moving, routes inside Tokyo (about 12 seconds from Tokyo station to Ikebukuro) | 2026-11 |
+| Vodafone VFD 200 | 5.1 | real phone | The prefecture map of Okinawa: import, coastline and islands, restaurant search, a 4.5 km route (about 10 seconds) | 2026-12 |
+| Kyocera KYT31 | 5.1 | real device | Map of Tokyo: moving fast, station and convenience store search, routes of 1.4 km and 19 km | 2026-12 |
+| Sony Xperia Z5 Compact (SO-02H) | 7.0 | real phone | Map of Tokyo: search and routes of 1.3 to 5 km. In English: search and routes in Washington, D.C., Berlin and Cyprus. Switching the language, track recording | 2026-12 |
+| Sony Xperia XZ2 | 15 (custom ROM) | real phone | Prefecture maps of Hokkaido, Tokyo, the Tokyo islands, Kanagawa and Okinawa: coastline, shop search, routes up to 18 km, and one or two neighbouring maps at once | 2026-12 |
 
-Not checked on a real phone yet: Android 4.4, and Android 6 and later.
+Not checked on a real phone yet: Android 4.4, 6, 8 to 14, and 16 and later. Guidance outdoors with GPS has not been checked either.
 
 ### Reports from users
 
@@ -155,7 +159,7 @@ TrailPocket（トレイルポケット）は、散歩と自転車のための、
 Java と Android の標準の部品（View）で書いていて、古い端末や小さい画面でも軽く動くように作っています。
 
 - OpenStreetMap の地図（Mapsforge の `.map` ファイル）を表示します。明るい色・暗い色・電子ペーパー向けの 3 つ。
-- 地図の中を検索します: 駅、バス停、店、トイレ、避難・水・病院。座標と Plus Code も読めます。
+- 地図の中を検索します: 駅、バス停、飲食店、店、避難・水・病院。座標と Plus Code も読めます。
 - 地図の道に沿って徒歩と自転車の経路をさがし、曲がる所を画面と音声で案内します。
 - 移動の記録と、場所の保存（GPX）。
 - GPS が入らないときは、地図の上で「ここにいる」を手で決められます。
@@ -189,7 +193,7 @@ Android 4.x では、PC や別のスマホで APK を保存してから、端末
 
 ### 経路について
 
-- 内蔵の経路さがしは、地図の中の道を使い、直線でおよそ 25 km までです。メモリの少ない端末では、もっと手前で止め、目的地への直線を出すことがあります。
+- 内蔵の経路さがしは、地図の中の道を使い、直線でおよそ 25 km までです。それより遠い目的地では、そのことを知らせて、目的地への直線を出します。メモリの少ない端末では、もっと手前で止め、目的地への直線を出すことがあります。
 - もっと長い経路や、上り下りを知りたいときは、別のアプリ [BRouter](https://brouter.de/brouter/) とそのデータが要ります。
 - 音声には、端末の読み上げのエンジンが要ります。
 
@@ -216,8 +220,12 @@ Android 4.4・5・6・7・8・9・10 以降で動くように作っています�
 | 機種 | Android | 確かめ方 | 何を確かめたか | 日付 |
 |---|---|---|---|---|
 | Vodafone VFD 200 | 5.1 | 実機 | 四国と関東の地図、速いズームと移動、東京の中の経路（東京駅から池袋まで約 12 秒） | 2026-11 |
+| Vodafone VFD 200 | 5.1 | 実機 | 沖縄の県別の地図: 取り込み、海岸線と島の形、飲食店の検索、4.5 km の経路（約 10 秒） | 2026-12 |
+| 京セラ KYT31 | 5.1 | 実機 | 東京の地図: 速い移動、駅とコンビニの検索、1.4 km と 19 km の経路 | 2026-12 |
+| ソニー Xperia Z5 Compact（SO-02H） | 7.0 | 実機 | 東京の地図: 検索と 1.3〜5 km の経路。英語の表示: ワシントン D.C.・ベルリン・キプロスでの検索と経路。言語の切り替え、移動の記録 | 2026-12 |
+| ソニー Xperia XZ2 | 15（カスタム ROM） | 実機 | 北海道・東京・東京の島・神奈川・沖縄の県別の地図: 海岸線、店の検索、18 km までの経路、隣り合う地図を 1 枚と 2 枚で使ったとき | 2026-12 |
 
-実機ではまだ確かめていないもの: Android 4.4 と、Android 6 以降。
+実機ではまだ確かめていないもの: Android 4.4・6・8〜14・16 以降。屋外で GPS を使った案内も、まだ確かめていません。
 
 ### 利用者の報告
 
