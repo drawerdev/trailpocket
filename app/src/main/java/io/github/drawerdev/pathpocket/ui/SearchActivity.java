@@ -350,9 +350,6 @@ public class SearchActivity extends Activity {
                                     items.size(),
                                     GeoMath.formatDistance(maxDist, japanese),
                                     originLabel);
-                            if (!hasPoi && !"bookmarks".equals(cat)) {
-                                summary = summary + " \u2022 " + getString(R.string.search_map_fallback_hint);
-                            }
                             txtNotice.setVisibility(View.VISIBLE);
                             txtNotice.setText(summary);
                         }

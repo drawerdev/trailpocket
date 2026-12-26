@@ -30,7 +30,6 @@
     <string name="spotlight_banner_fmt">%1$s: 周辺 %2$d件</string>
     <string name="spotlight_empty">周辺に該当スポットがありません。</string>
     <string name="spotlight_list">一覧</string>
-    <string name="search_map_fallback_hint">.poi 未導入のため .map ファイルから簡易検索しています。</string>
 
     <string name="mode_walk">徒歩</string>
     <string name="mode_bike">自転車</string>

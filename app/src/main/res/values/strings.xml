@@ -30,7 +30,6 @@
     <string name="spotlight_banner_fmt">%1$s: %2$d nearby</string>
     <string name="spotlight_empty">No matching landmarks nearby.</string>
     <string name="spotlight_list">List</string>
-    <string name="search_map_fallback_hint">No .poi DB loaded; showing fallback labels from .map files.</string>
 
     <string name="mode_walk">Walk</string>
     <string name="mode_bike">Bike</string>
