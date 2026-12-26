@@ -34,7 +34,8 @@ public final class MapFileRouter {
     private static final byte ROUTING_ZOOM = 14;
     private static final int DEFAULT_TILE_SIZE = 256;
     private static final double MIN_ROUTE_AIR_METERS = 15.0;
-    private static final double MAX_ROUTE_AIR_METERS = 25000.0;
+    /** Longest straight-line distance the built-in router tries. */
+    public static final double MAX_ROUTE_AIR_METERS = 25000.0;
     private static final int MAX_TILES = 64;
 
     /**
@@ -90,6 +91,11 @@ public final class MapFileRouter {
     }
 
     private MapFileRouter() {
+    }
+
+    /** Whether the points are too far apart for the built-in router, whatever the maps hold. */
+    public static boolean isTooFar(double startLat, double startLon, double endLat, double endLon) {
+        return GeoMath.haversineMeters(startLat, startLon, endLat, endLon) > MAX_ROUTE_AIR_METERS;
     }
 
     /**

@@ -817,20 +817,31 @@ public final class NavigationSession {
                 if (tooLarge) {
                     err = appContext.getString(R.string.route_too_large_error);
                 } else if (parseError != null && !parseError.isEmpty()) {
-                    err = parseError;
+                    err = appContext.getString(R.string.route_error_detail, parseError);
                 } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
                     // The built-in router (no extra app needed) is what failed here: say so,
                     // rather than blame BRouter, which is optional.
-                    err = appContext.getString(builtin.memoryLimited
-                            ? R.string.route_builtin_memory : R.string.route_builtin_failed);
+                    err = builtinFailureText(
+                            startLat, startLon, destLat, destLon, builtin.memoryLimited);
                 } else if (result != null && result.error != null && !result.error.isEmpty()) {
-                    err = result.error;
+                    err = appContext.getString(R.string.route_error_detail, result.error);
                 } else {
                     err = appContext.getString(R.string.route_failed_fallback);
                 }
                 onRouteCalcSuccess(gen, null, true, false, err, tooLarge);
             }
         });
+    }
+
+    /** Why the built-in router gave no route, in words for the user. */
+    private String builtinFailureText(double startLat, double startLon,
+            double destLat, double destLon, boolean memoryLimited) {
+        if (MapFileRouter.isTooFar(startLat, startLon, destLat, destLon)) {
+            return appContext.getString(R.string.route_builtin_too_far,
+                    GeoMath.formatDistance(MapFileRouter.MAX_ROUTE_AIR_METERS, isAppJapanese()));
+        }
+        return appContext.getString(memoryLimited
+                ? R.string.route_builtin_memory : R.string.route_builtin_failed);
     }
 
     private Cancellation staleRouteCheck(final int gen) {
@@ -930,8 +941,8 @@ public final class NavigationSession {
                     } else if (result != null && result.error != null && !result.error.isEmpty()) {
                         errTmp = result.error;
                     } else if (!brouterInstalled || (result != null && !result.brouterAvailable)) {
-                        errTmp = appContext.getString(builtinMemoryLimited
-                                ? R.string.route_builtin_memory : R.string.route_builtin_failed);
+                        errTmp = builtinFailureText(
+                                lat, lon, destLat, destLon, builtinMemoryLimited);
                     }
                 }
                 finishReroute(parsedTmp,

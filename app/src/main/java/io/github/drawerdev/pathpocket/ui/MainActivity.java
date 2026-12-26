@@ -80,6 +80,7 @@ import io.github.drawerdev.pathpocket.data.AppLanguage;
 import io.github.drawerdev.pathpocket.data.AppPrefs;
 import io.github.drawerdev.pathpocket.data.FileImporter;
 import io.github.drawerdev.pathpocket.map.MapCanvasController;
+import io.github.drawerdev.pathpocket.routing.BRouterClient;
 import io.github.drawerdev.pathpocket.routing.NavigationEngine;
 import io.github.drawerdev.pathpocket.routing.NavigationSession;
 import io.github.drawerdev.pathpocket.search.BookmarkStore;
@@ -2169,7 +2170,8 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
         double sLat = navSession.getSelLat();
         double sLon = navSession.getSelLon();
         double airDist = GeoMath.haversineMeters(startLat, startLon, sLat, sLon);
-        if (!Double.isNaN(airDist) && airDist > 80000.0) {
+        if (!Double.isNaN(airDist) && airDist > 80000.0
+                && BRouterClient.isBRouterInstalled(this)) {
             Toast.makeText(this, R.string.route_too_far_warning, Toast.LENGTH_LONG).show();
         }
 
@@ -2735,7 +2737,11 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 txtSheetSubtitle.setText(R.string.route_too_large_error);
                 Toast.makeText(this, R.string.route_too_large_error, Toast.LENGTH_LONG).show();
             } else if (errorMessage != null && !errorMessage.isEmpty()) {
-                txtSheetSubtitle.setText(getString(R.string.route_error_detail, errorMessage));
+                txtSheetSubtitle.setText(errorMessage);
+                if (startNow) {
+                    // Navigation takes over the sheet at once, so the reason needs its own place.
+                    Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
+                }
             } else {
                 txtSheetSubtitle.setText(R.string.route_failed_fallback);
             }

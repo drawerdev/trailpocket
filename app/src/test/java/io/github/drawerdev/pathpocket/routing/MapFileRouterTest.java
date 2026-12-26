@@ -10,6 +10,14 @@ public class MapFileRouterTest {
     private static final long MB = 1024L * 1024L;
 
     @Test
+    public void onlyDistancesOverTheLimitAreTooFar() {
+        // One degree of latitude is about 111.2 km: 0.22 is about 24.5 km, 0.23 about 25.6 km.
+        assertFalse(MapFileRouter.isTooFar(35.0, 139.0, 35.22, 139.0));
+        assertTrue(MapFileRouter.isTooFar(35.0, 139.0, 35.23, 139.0));
+        assertFalse(MapFileRouter.isTooFar(35.0, 139.0, Double.NaN, 139.0));
+    }
+
+    @Test
     public void emptyGraphFitsWhenATileStillFits() {
         assertTrue(MapFileRouter.fitsHeap(20 * MB, 0L, 40 * MB));
         assertFalse(MapFileRouter.fitsHeap(35 * MB, 0L, 40 * MB));
