@@ -290,6 +290,208 @@ public class NavigationEngineTest {
         assertEquals("\u307e\u3082\u306a\u304f\u5de6\u6298", nextCueStage2.spokenPrompt);
     }
 
+    /** Vertex i of the dense northbound route is about 11.12 m * i from the start. */
+    private static final double STEP_DEG = 0.0001;
+
+    private static TurnCue cueAt(int index, TurnCue.Maneuver maneuver) {
+        return new TurnCue(index * STEP_DEG, 0.0, index, maneuver, "", "",
+                GeoMath.haversineMeters(0.0, 0.0, index * STEP_DEG, 0.0));
+    }
+
+    private static GpxCodec.GpxRoute denseRoute(TurnCue... cues) {
+        List<double[]> points = new ArrayList<double[]>();
+        for (int i = 0; i <= 400; i++) {
+            points.add(new double[] { i * STEP_DEG, 0.0, 10.0 });
+        }
+        return new GpxCodec.GpxRoute(points, Arrays.asList(cues),
+                GeoMath.haversineMeters(0.0, 0.0, 400 * STEP_DEG, 0.0));
+    }
+
+    private static NavigationEngine engineOn(TurnCue... cues) {
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(denseRoute(cues), 400 * STEP_DEG, 0.0);
+        return engine;
+    }
+
+    private static NavigationEngine.NavUpdate fix(NavigationEngine engine, int index, float speed,
+            boolean japanese) {
+        return engine.onLocation(index * STEP_DEG, 0.0, 5f, 0.0, 100_000L, 1L, japanese, false, speed);
+    }
+
+    private static String firstPromptAt(int index, float speed) {
+        return fix(engineOn(cueAt(100, TurnCue.Maneuver.RIGHT)), index, speed, false).spokenPrompt;
+    }
+
+    @Test
+    public void nowPromptDistanceFollowsSpeed() {
+        String now = "Turn right now";
+        // Unknown, invalid and walking speeds: 35 m (vertex 97 is ~33 m before, 96 is ~44 m).
+        for (float speed : new float[] { Float.NaN, -1f, Float.POSITIVE_INFINITY, 1.4f }) {
+            assertEquals(now, firstPromptAt(97, speed));
+            assertTrue(firstPromptAt(96, speed).startsWith("In "));
+        }
+        // Bicycle at 6 m/s: 60 m.
+        assertEquals(now, firstPromptAt(95, 6f));
+        assertTrue(firstPromptAt(94, 6f).startsWith("In "));
+        // Capped at 100 m.
+        assertEquals(now, firstPromptAt(92, 30f));
+        assertTrue(firstPromptAt(90, 30f).startsWith("In "));
+    }
+
+    @Test
+    public void closeTurnsAreAnnouncedTogether() {
+        TurnCue right = cueAt(100, TurnCue.Maneuver.RIGHT);
+        TurnCue straight = cueAt(102, TurnCue.Maneuver.STRAIGHT);
+        TurnCue left = cueAt(104, TurnCue.Maneuver.LEFT);
+
+        NavigationEngine.NavUpdate en = fix(engineOn(right, straight, left), 97, Float.NaN, false);
+        assertEquals("Turn right now, then turn left", en.spokenPrompt);
+        assertEquals(left, en.followingCue);
+        assertEquals("\u307e\u3082\u306a\u304f\u53f3\u6298\u3001\u305d\u306e\u5148\u3059\u3050\u5de6\u6298",
+                fix(engineOn(right, left), 97, Float.NaN, true).spokenPrompt);
+        assertEquals("In 178 m, Turn right, then turn left",
+                fix(engineOn(right, left), 84, Float.NaN, false).spokenPrompt);
+        assertEquals("178 m\u5148\u3001\u53f3\u6298\u3001\u305d\u306e\u5148\u3059\u3050\u5de6\u6298",
+                fix(engineOn(right, left), 84, Float.NaN, true).spokenPrompt);
+    }
+
+    @Test
+    public void followingTurnNeedsSmallGapAndAPlainTurnFirst() {
+        TurnCue right = cueAt(100, TurnCue.Maneuver.RIGHT);
+        TurnCue left = cueAt(110, TurnCue.Maneuver.LEFT); // ~111 m later
+        NavigationEngine.NavUpdate slow = fix(engineOn(right, left), 97, Float.NaN, false);
+        assertNull(slow.followingCue);
+        assertEquals("Turn right now", slow.spokenPrompt);
+        assertEquals(left, fix(engineOn(right, left), 97, 10f, false).followingCue);
+
+        TurnCue near = cueAt(102, TurnCue.Maneuver.LEFT);
+        assertNull(fix(engineOn(cueAt(100, TurnCue.Maneuver.ARRIVE), near), 97, Float.NaN, false).followingCue);
+        assertNull(fix(engineOn(cueAt(100, TurnCue.Maneuver.STRAIGHT), near), 97, Float.NaN, false).followingCue);
+    }
+
+    @Test
+    public void announcedFollowingTurnSkipsEarlyPromptOnly() {
+        NavigationEngine engine = engineOn(cueAt(100, TurnCue.Maneuver.RIGHT), cueAt(110, TurnCue.Maneuver.LEFT));
+        assertEquals("Turn right now, then turn left", fix(engine, 97, 10f, false).spokenPrompt);
+        // ~100 m before the left turn, now the next one: no early prompt.
+        assertFalse(fix(engine, 101, Float.NaN, false).speakNow);
+        assertEquals("Turn left now", fix(engine, 107, Float.NaN, false).spokenPrompt);
+    }
+
+    @Test
+    public void longStraightIsAnnouncedAtStartAndEveryKilometer() {
+        NavigationEngine engine = engineOn(cueAt(340, TurnCue.Maneuver.RIGHT));
+        assertEquals("Continue for 3.8 km", fix(engine, 0, Float.NaN, false).spokenPrompt);
+        // Standing still, then short of 1000 m.
+        assertFalse(fix(engine, 0, Float.NaN, false).speakNow);
+        assertFalse(fix(engine, 50, Float.NaN, false).speakNow);
+        assertFalse(fix(engine, 89, Float.NaN, false).speakNow);
+        assertEquals("\u3053\u306e\u5148 2.8 km\u3001\u9053\u306a\u308a\u3067\u3059",
+                fix(engine, 90, Float.NaN, true).spokenPrompt);
+        assertFalse(fix(engine, 90, Float.NaN, false).speakNow);
+        assertTrue(fix(engine, 180, Float.NaN, false).speakNow);
+        assertTrue(fix(engine, 270, Float.NaN, false).speakNow);
+        // Within 400 m of the turn: nothing to say until the turn prompt.
+        assertFalse(fix(engine, 310, Float.NaN, false).speakNow);
+    }
+
+    @Test
+    public void longStraightIsAnnouncedAfterATurn() {
+        NavigationEngine engine = engineOn(cueAt(10, TurnCue.Maneuver.RIGHT), cueAt(60, TurnCue.Maneuver.LEFT));
+        assertTrue(fix(engine, 0, Float.NaN, false).spokenPrompt.startsWith("In "));
+        assertEquals("Continue for 545 m", fix(engine, 11, Float.NaN, false).spokenPrompt);
+    }
+
+    @Test
+    public void longStraightWaitsForASharpFixOnTheRoute() {
+        NavigationEngine engine = engineOn(cueAt(340, TurnCue.Maneuver.RIGHT));
+        NavigationEngine.NavUpdate off = engine.onLocation(0.0, 0.001, 5f, 0.0, 100_000L, 1L, false, false);
+        assertTrue(off.offRoute);
+        assertFalse(off.speakNow);
+        assertFalse(at(engine, 0.0, 0.0, 80f, 101_000L).speakNow);
+        assertTrue(at(engine, 0.0, 0.0, 5f, 102_000L).speakNow);
+    }
+
+    @Test
+    public void longStraightIsAnnouncedAgainAfterReroute() {
+        TurnCue right = cueAt(340, TurnCue.Maneuver.RIGHT);
+        NavigationEngine engine = engineOn(right);
+        assertTrue(fix(engine, 0, Float.NaN, false).speakNow);
+        engine.updateRouteAfterReroute(denseRoute(right), 101_000L);
+        assertTrue(fix(engine, 0, Float.NaN, false).speakNow);
+    }
+
+    private static final double METER_DEG = 1.0 / 111194.93;
+
+    /** A route with vertices only at its corners, given as {north, east} in meters. */
+    private static NavigationEngine cornerEngine(double[][] corners, TurnCue.Maneuver... turns) {
+        List<double[]> points = new ArrayList<double[]>();
+        for (double[] c : corners) {
+            points.add(new double[] { c[0] * METER_DEG, c[1] * METER_DEG, 10.0 });
+        }
+        List<TurnCue> cues = new ArrayList<TurnCue>();
+        for (int i = 0; i < turns.length; i++) {
+            double[] p = points.get(i + 1);
+            cues.add(new TurnCue(p[0], p[1], i + 1, turns[i], "", "", 0.0));
+        }
+        double[] last = points.get(points.size() - 1);
+        NavigationEngine engine = new NavigationEngine();
+        engine.startRoute(new GpxCodec.GpxRoute(points, cues, 0.0), last[0], last[1]);
+        return engine;
+    }
+
+    private static NavigationEngine.NavUpdate atMeters(NavigationEngine engine, double north, double east) {
+        return at(engine, north * METER_DEG, east * METER_DEG, 5f, 100_000L);
+    }
+
+    @Test
+    public void distanceIsMeasuredAlongTheLineBetweenFarVertices() {
+        double[][] corners = { { 0, 0 }, { 400, 0 }, { 400, 200 } };
+        NavigationEngine engine = cornerEngine(corners, TurnCue.Maneuver.RIGHT);
+        atMeters(engine, 0, 0);
+        assertFalse(atMeters(engine, 190, 0).speakNow);
+        assertEquals("In 199 m, Turn right", atMeters(engine, 201, 0).spokenPrompt);
+        assertEquals(110.0, atMeters(engine, 290, 0).distanceToNextCueMeters, 1.0);
+    }
+
+    @Test
+    public void cornerIsPassedShortlyAfterItAndStaysPassed() {
+        double[][] corners = { { 0, 0 }, { 200, 0 }, { 200, 60 }, { 400, 60 } };
+        NavigationEngine engine = cornerEngine(corners, TurnCue.Maneuver.RIGHT, TurnCue.Maneuver.LEFT);
+        atMeters(engine, 180, 0);
+        assertEquals(TurnCue.Maneuver.RIGHT, atMeters(engine, 200, 10).nextCue.getManeuver());
+        NavigationEngine.NavUpdate passed = atMeters(engine, 200, 17);
+        assertEquals(TurnCue.Maneuver.LEFT, passed.nextCue.getManeuver());
+        assertEquals(43.0, passed.distanceToNextCueMeters, 1.0);
+        // Jitter back behind the corner: the passed turn is not spoken again.
+        for (double[] p : new double[][] { { 200, 5 }, { 190, 0 } }) {
+            NavigationEngine.NavUpdate back = atMeters(engine, p[0], p[1]);
+            assertEquals(TurnCue.Maneuver.LEFT, back.nextCue.getManeuver());
+            assertFalse(back.spokenPrompt.contains("Turn right"));
+        }
+    }
+
+    @Test
+    public void longStraightAfterCornerDoesNotWaitForTheMiddleOfTheLeg() {
+        double[][] corners = { { 0, 0 }, { 200, 0 }, { 200, 1000 } };
+        NavigationEngine engine = cornerEngine(corners, TurnCue.Maneuver.RIGHT, TurnCue.Maneuver.ARRIVE);
+        atMeters(engine, 180, 0);
+        assertEquals("Continue for 980 m", atMeters(engine, 200, 20).spokenPrompt);
+    }
+
+    @Test
+    public void uTurnIsNotPassedBeforeReachingIt() {
+        double[][] corners = { { 0, 0 }, { 200, 0 }, { -100, 0 } };
+        NavigationEngine engine = cornerEngine(corners, TurnCue.Maneuver.UTURN);
+        NavigationEngine.NavUpdate before = atMeters(engine, 160, 0);
+        assertEquals(TurnCue.Maneuver.UTURN, before.nextCue.getManeuver());
+        assertEquals(40.0, before.distanceToNextCueMeters, 1.0);
+        atMeters(engine, 180, 0);
+        NavigationEngine.NavUpdate again = atMeters(engine, 160, 0);
+        assertEquals(TurnCue.Maneuver.UTURN, again.nextCue.getManeuver());
+        assertEquals(40.0, again.distanceToNextCueMeters, 1.0);
+    }
+
     @Test
     public void startDirect_computesRemainingDistanceAndRecordsTrackWithFiveMeterSpacing() {
         NavigationEngine engine = new NavigationEngine();
@@ -416,10 +618,12 @@ public class NavigationEngineTest {
         double remainingAt10 = total - GeoMath.haversineMeters(0.0, 0.0, 10 * 0.0002, 0.0);
         assertEquals(remainingAt10, at10.remainingRouteMeters, 2.0);
 
-        // Bounce back toward index 2: currentTrackIndex must not regress below 10
+        // Bounce back toward index 2: currentTrackIndex must not regress below 10. The position is
+        // held on the segment before it, so the remaining distance stops at vertex 9.
         NavigationEngine.NavUpdate bounced = engine.onLocation(2 * 0.0002, 0.0, 10.0, 2000L, false);
-        double dist2To10 = GeoMath.haversineMeters(2 * 0.0002, 0.0, 10 * 0.0002, 0.0);
-        assertEquals(dist2To10 + remainingAt10, bounced.remainingRouteMeters, 5.0);
+        assertEquals(10, bounced.nearestTrackIndex);
+        assertEquals(total - GeoMath.haversineMeters(0.0, 0.0, 9 * 0.0002, 0.0),
+                bounced.remainingRouteMeters, 2.0);
 
         // Jump directly to index 105 (> 80 vertices ahead, simulating exit from long tunnel)
         NavigationEngine.NavUpdate tunnelExit = engine.onLocation(105 * 0.0002, 0.0, 10.0, 3000L, false);

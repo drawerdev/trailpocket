@@ -571,7 +571,8 @@ public final class NavigationSession {
             activeGen = routeGeneration;
             if (engine.isActive()) {
                 boolean voiceJa = voiceSpeaker != null && voiceSpeaker.isJapaneseVoiceUsed();
-                update = engine.onLocation(lat, lon, acc, ele, elapsedMs, utcMs, voiceJa, record);
+                update = engine.onLocation(lat, lon, acc, ele, elapsedMs, utcMs, voiceJa, record,
+                        hasSpeed ? speedMps : Float.NaN);
                 latestNavUpdate = update;
 
                 if (update.speakNow && AppPrefs.isVoiceGuidanceEnabled(appContext)) {
@@ -593,6 +594,11 @@ public final class NavigationSession {
         if (update != null && update.arrived) {
             synchronized (this) {
                 pendingArrivedUpdate = update;
+                if (voiceSpeaker != null) {
+                    // Stopping below would cut off the arrival message that was just started.
+                    voiceSpeaker.shutdownWhenFinished();
+                    voiceSpeaker = null;
+                }
                 stopNavigationLocked(AppPrefs.isRecordGpx(appContext));
             }
             UiListener listener = this.uiListener;
@@ -738,6 +744,11 @@ public final class NavigationSession {
             String action = engineManText(update.nextCue.getManeuver());
             String distStr = GeoMath.formatDistance(update.distanceToNextCueMeters, isAppJapanese());
             notifText = appContext.getString(R.string.nav_turn_in, distStr, action);
+            if (update.followingCue != null) {
+                String following = NavigationEngine.followingActionText(
+                        engineManText(update.followingCue.getManeuver()), isAppJapanese());
+                notifText = notifText + " · " + appContext.getString(R.string.nav_following, following);
+            }
         } else {
             notifText = appContext.getString(R.string.nav_notif_text);
         }
@@ -1568,6 +1579,24 @@ public final class NavigationSession {
                 return ctx.getString(R.string.nav_arrived);
             }
             return japanese ? "\u76ee\u7684\u5730\u4ed8\u8fd1\u306b\u5230\u7740\u3057\u307e\u3057\u305f" : "Arrived at destination";
+        }
+
+        @Override
+        public String promptThen(String prompt, String followingActionText, boolean japanese) {
+            if (matchesAppLocale(japanese)) {
+                return ctx.getString(R.string.nav_prompt_then, prompt, followingActionText);
+            }
+            return japanese ? (prompt + "\u3001\u305d\u306e\u5148\u3059\u3050" + followingActionText)
+                    : (prompt + ", then " + followingActionText);
+        }
+
+        @Override
+        public String continueFor(String distText, boolean japanese) {
+            if (matchesAppLocale(japanese)) {
+                return ctx.getString(R.string.nav_continue_for, distText);
+            }
+            return japanese ? ("\u3053\u306e\u5148 " + distText + "\u3001\u9053\u306a\u308a\u3067\u3059")
+                    : ("Continue for " + distText);
         }
     }
 }

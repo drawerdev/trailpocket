@@ -2,6 +2,7 @@
 package io.github.drawerdev.pathpocket.routing;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 import io.github.drawerdev.pathpocket.core.GeoMath;
@@ -14,6 +15,17 @@ public final class NavigationEngine {
     public static final long OFF_ROUTE_DURATION_MS = 5000L;
     public static final long REROUTE_COOLDOWN_MS = 15000L;
     public static final double ARRIVAL_RADIUS_METERS = 25.0;
+
+    /** A turn at least this far away is announced as "continue for ...". */
+    private static final double LONG_STRAIGHT_MIN_METERS = 400.0;
+    /** Progress along the route after the last prompt before "continue for ..." is repeated. */
+    private static final double LONG_STRAIGHT_REPEAT_METERS = 1000.0;
+    /** A turn counts as passed once it was approached this closely ... */
+    private static final double CUE_APPROACH_METERS = 25.0;
+    /** ... and the position along the route is this far beyond it. */
+    private static final double CUE_PASSED_METERS = 15.0;
+    /** The later of the two segments at a vertex must be closer by more than this to be taken. */
+    private static final double SAME_DISTANCE_METERS = 1.0;
 
     /**
      * A fix this sharp or sharper may move the guidance on: advance along the route, end it on
@@ -33,6 +45,8 @@ public final class NavigationEngine {
         String promptNow(String actionText, boolean japanese);
         String promptIn(String distText, String actionText, boolean japanese);
         String arrivedText(boolean japanese);
+        String promptThen(String prompt, String followingActionText, boolean japanese);
+        String continueFor(String distText, boolean japanese);
     }
 
     private static final TextProvider DEFAULT_TEXT_PROVIDER = new TextProvider() {
@@ -60,6 +74,18 @@ public final class NavigationEngine {
         public String arrivedText(boolean japanese) {
             return japanese ? "\u76ee\u7684\u5730\u4ed8\u8fd1\u306b\u5230\u7740\u3057\u307e\u3057\u305f" : "Arrived at destination";
         }
+
+        @Override
+        public String promptThen(String prompt, String followingActionText, boolean japanese) {
+            return japanese ? (prompt + "\u3001\u305d\u306e\u5148\u3059\u3050" + followingActionText)
+                    : (prompt + ", then " + followingActionText);
+        }
+
+        @Override
+        public String continueFor(String distText, boolean japanese) {
+            return japanese ? ("\u3053\u306e\u5148 " + distText + "\u3001\u9053\u306a\u308a\u3067\u3059")
+                    : ("Continue for " + distText);
+        }
     };
 
     public static final class NavUpdate {
@@ -77,6 +103,8 @@ public final class NavigationEngine {
         public final double recordedLat;
         public final double recordedLon;
         public final int nearestTrackIndex;
+        /** The turn that comes shortly after {@link #nextCue}, or null. */
+        public final TurnCue followingCue;
 
         public NavUpdate(
                 boolean active,
@@ -128,6 +156,29 @@ public final class NavigationEngine {
                 double recordedLon,
                 int nearestTrackIndex
         ) {
+            this(active, arrived, shouldReroute, nextCue, distanceToNextCueMeters, remainingRouteMeters,
+                    speakNow, spokenPrompt, offRoute, offRouteMeters, recordedPointAdded,
+                    recordedLat, recordedLon, nearestTrackIndex, null);
+        }
+
+        public NavUpdate(
+                boolean active,
+                boolean arrived,
+                boolean shouldReroute,
+                TurnCue nextCue,
+                double distanceToNextCueMeters,
+                double remainingRouteMeters,
+                boolean speakNow,
+                String spokenPrompt,
+                boolean offRoute,
+                double offRouteMeters,
+                boolean recordedPointAdded,
+                double recordedLat,
+                double recordedLon,
+                int nearestTrackIndex,
+                TurnCue followingCue
+        ) {
+            this.followingCue = followingCue;
             this.active = active;
             this.arrived = arrived;
             this.shouldReroute = shouldReroute;
@@ -158,7 +209,12 @@ public final class NavigationEngine {
     private long offRouteStartMs;
     private long lastRerouteMs;
     private int lastSpokenCueIndex = -1;
-    private int lastSpokenStage; // 0=none, 1=200m, 2=35m
+    private int lastSpokenStage; // 0=none, 1=200m, 2=35m to 100m depending on speed
+    private int announcedFollowingCueIndex = -1;
+    private int straightCueIndex = -1;
+    private double lastPromptProgressMeters;
+    private final BitSet approachedCues = new BitSet();
+    private int passedCueIndex = -1;
     private TextProvider textProvider = DEFAULT_TEXT_PROVIDER;
     private final List<double[]> recordedTrack = new ArrayList<double[]>();
 
@@ -187,8 +243,7 @@ public final class NavigationEngine {
         this.currentTrackIndex = 0;
         this.offRouteStartMs = 0L;
         this.lastRerouteMs = 0L;
-        this.lastSpokenCueIndex = -1;
-        this.lastSpokenStage = 0;
+        resetPromptState();
         this.recordedTrack.clear();
     }
 
@@ -202,8 +257,7 @@ public final class NavigationEngine {
         this.currentTrackIndex = 0;
         this.offRouteStartMs = 0L;
         this.lastRerouteMs = 0L;
-        this.lastSpokenCueIndex = -1;
-        this.lastSpokenStage = 0;
+        resetPromptState();
         this.recordedTrack.clear();
     }
 
@@ -213,8 +267,17 @@ public final class NavigationEngine {
         this.currentTrackIndex = 0;
         this.offRouteStartMs = 0L;
         this.lastRerouteMs = nowMs;
+        resetPromptState();
+    }
+
+    private void resetPromptState() {
         this.lastSpokenCueIndex = -1;
         this.lastSpokenStage = 0;
+        this.announcedFollowingCueIndex = -1;
+        this.straightCueIndex = -1;
+        this.lastPromptProgressMeters = 0.0;
+        this.approachedCues.clear();
+        this.passedCueIndex = -1;
     }
 
     private void prepareRouteMetrics(GpxCodec.GpxRoute r, double dLat, double dLon) {
@@ -347,6 +410,23 @@ public final class NavigationEngine {
             boolean japanese,
             boolean record
     ) {
+        return onLocation(lat, lon, accM, ele, monotonicNowMs, utcTimeMs, japanese, record, Float.NaN);
+    }
+
+    /**
+     * @param speedMps speed of the fix in meters per second, or {@link Float#NaN} if unknown
+     */
+    public synchronized NavUpdate onLocation(
+            double lat,
+            double lon,
+            float accM,
+            double ele,
+            long monotonicNowMs,
+            long utcTimeMs,
+            boolean japanese,
+            boolean record,
+            float speedMps
+    ) {
         if (!active) {
             return new NavUpdate(false, false, false, null, 0.0, 0.0, false, "");
         }
@@ -391,13 +471,6 @@ public final class NavigationEngine {
                     currentTrackIndex);
         }
 
-        double snapToCurr = GeoMath.haversineMeters(
-                lat, lon, pts.get(currentTrackIndex)[0], pts.get(currentTrackIndex)[1]);
-        if (Double.isNaN(snapToCurr)) {
-            snapToCurr = 0.0;
-        }
-        double remaining = Math.max(0.0, snapToCurr + Math.max(0.0, totalRouteMeters - cumulativeMeters[currentTrackIndex]));
-
         double offDist = computeLocalOffRouteMeters(lat, lon, pts, segmentIds, currentTrackIndex);
         boolean judgeOffRoute = accM <= OFF_ROUTE_MAX_ACCURACY_M;
         double offThreshold = Math.max(OFF_ROUTE_THRESHOLD_METERS, accM * OFF_ROUTE_ACCURACY_FACTOR);
@@ -419,6 +492,12 @@ public final class NavigationEngine {
             offRouteStartMs = 0L;
         }
 
+        // Position on the line, not at the nearest vertex: vertices may be hundreds of meters apart.
+        double[] projected = projectOnRoute(lat, lon, pts, currentTrackIndex);
+        double along = projected[0];
+        double toLine = isOffRoute ? projected[1] : 0.0;
+        double remaining = toLine + Math.max(0.0, totalRouteMeters - along);
+
         TurnCue nextCue = null;
         int nextCueIdx = -1;
         List<TurnCue> cues = route.getTurnCues();
@@ -427,7 +506,11 @@ public final class NavigationEngine {
             if (cue.getManeuver() == TurnCue.Maneuver.START) {
                 continue;
             }
-            if (cue.getTrackIndex() >= currentTrackIndex) {
+            if (i > passedCueIndex && cue.getTrackIndex() >= currentTrackIndex) {
+                if (usable && hasPassedCue(i, cue, lat, lon, pts, along)) {
+                    passedCueIndex = i;
+                    continue;
+                }
                 nextCue = cue;
                 nextCueIdx = i;
                 break;
@@ -437,32 +520,146 @@ public final class NavigationEngine {
         double distToCue;
         if (nextCue != null) {
             int cueIdx = Math.max(currentTrackIndex, Math.min(pts.size() - 1, nextCue.getTrackIndex()));
-            double alongRoute = cumulativeMeters[cueIdx] - cumulativeMeters[currentTrackIndex];
-            distToCue = Math.max(0.0, snapToCurr + Math.max(0.0, alongRoute));
+            distToCue = toLine + Math.max(0.0, cumulativeMeters[cueIdx] - along);
         } else {
             distToCue = remaining;
+        }
+
+        TurnCue followingCue = null;
+        int followingCueIdx = -1;
+        if (nextCue != null && nextCue.getManeuver() != TurnCue.Maneuver.ARRIVE
+                && nextCue.getManeuver() != TurnCue.Maneuver.STRAIGHT) {
+            for (int i = nextCueIdx + 1; i < cues.size(); i++) {
+                TurnCue cue = cues.get(i);
+                if (cue.getManeuver() == TurnCue.Maneuver.START
+                        || cue.getManeuver() == TurnCue.Maneuver.STRAIGHT) {
+                    continue;
+                }
+                int a = Math.max(0, Math.min(pts.size() - 1, nextCue.getTrackIndex()));
+                int b = Math.max(0, Math.min(pts.size() - 1, cue.getTrackIndex()));
+                if (cumulativeMeters[b] - cumulativeMeters[a] <= distanceForSpeed(speedMps, 12.0, 50.0, 120.0)) {
+                    followingCue = cue;
+                    followingCueIdx = i;
+                }
+                break;
+            }
         }
 
         boolean speakNow = false;
         String prompt = "";
         if (usable && nextCue != null && nextCueIdx >= 0) {
             int stage = 0;
-            if (distToCue <= 35.0) {
+            if (distToCue <= distanceForSpeed(speedMps, 10.0, 35.0, 100.0)) {
                 stage = 2;
             } else if (distToCue <= 200.0) {
                 stage = 1;
             }
-            if (stage > 0 && (nextCueIdx != lastSpokenCueIndex || stage > lastSpokenStage)) {
+            // A turn already announced as the following one needs no early prompt of its own.
+            boolean alreadyAnnounced = stage == 1 && nextCueIdx == announcedFollowingCueIndex;
+            if (stage > 0 && !alreadyAnnounced
+                    && (nextCueIdx != lastSpokenCueIndex || stage > lastSpokenStage)) {
                 lastSpokenCueIndex = nextCueIdx;
                 lastSpokenStage = stage;
                 speakNow = true;
                 prompt = buildSpokenPrompt(textProvider, nextCue, distToCue, stage, japanese);
+                if (followingCue != null) {
+                    prompt = textProvider.promptThen(prompt, followingActionText(
+                            textProvider.maneuverText(followingCue.getManeuver(), japanese), japanese), japanese);
+                    announcedFollowingCueIndex = followingCueIdx;
+                }
+            }
+
+            if (!isOffRoute) {
+                double progress = along;
+                boolean cueChanged = nextCueIdx != straightCueIndex;
+                straightCueIndex = nextCueIdx;
+                if (!speakNow && distToCue >= LONG_STRAIGHT_MIN_METERS
+                        && (cueChanged || progress - lastPromptProgressMeters >= LONG_STRAIGHT_REPEAT_METERS)) {
+                    speakNow = true;
+                    prompt = textProvider.continueFor(
+                            spokenDistance(textProvider, distToCue, japanese), japanese);
+                }
+                if (speakNow) {
+                    lastPromptProgressMeters = progress;
+                }
             }
         }
 
         return new NavUpdate(true, false, shouldReroute, nextCue, distToCue, remaining,
                 speakNow, prompt, isOffRoute, isOffRoute ? offDist : 0.0, pointAdded, lat, lon,
-                currentTrackIndex);
+                currentTrackIndex, followingCue);
+    }
+
+    private boolean hasPassedCue(
+            int cueListIndex, TurnCue cue, double lat, double lon, List<double[]> pts, double along) {
+        int vertex = Math.max(0, Math.min(pts.size() - 1, cue.getTrackIndex()));
+        double[] p = pts.get(vertex);
+        if (GeoMath.haversineMeters(lat, lon, p[0], p[1]) <= CUE_APPROACH_METERS) {
+            approachedCues.set(cueListIndex);
+        }
+        return approachedCues.get(cueListIndex) && along >= cumulativeMeters[vertex] + CUE_PASSED_METERS;
+    }
+
+    /**
+     * Projects the position onto the nearer of the two segments that meet at vertex {@code index}.
+     *
+     * @return {distance from the start along the route, distance to that segment}
+     */
+    private double[] projectOnRoute(double lat, double lon, List<double[]> pts, int index) {
+        double[] vertex = pts.get(index);
+        double along = cumulativeMeters[index];
+        double best = Double.POSITIVE_INFINITY;
+        // The earlier segment first, so that it wins a tie (the way back of a U-turn).
+        for (int b = index; b <= index + 1; b++) {
+            int a = b - 1;
+            if (a < 0 || b >= pts.size() || segmentIds[a] != segmentIds[b]) {
+                continue;
+            }
+            double[] from = pts.get(a);
+            double[] to = pts.get(b);
+            double dist = GeoMath.distanceToSegmentMeters(lat, lon, from[0], from[1], to[0], to[1]);
+            if (Double.isNaN(dist) || dist >= best - SAME_DISTANCE_METERS) {
+                continue;
+            }
+            // The distances to both ends give the fraction; a zero-length segment adds nothing.
+            double length = cumulativeMeters[b] - cumulativeMeters[a];
+            double fromStart = GeoMath.haversineMeters(lat, lon, from[0], from[1]);
+            double toEnd = GeoMath.haversineMeters(lat, lon, to[0], to[1]);
+            double t = 0.0;
+            if (length > 0.0) {
+                t = (fromStart * fromStart - toEnd * toEnd + length * length) / (2.0 * length * length);
+                t = Math.max(0.0, Math.min(1.0, t));
+            }
+            best = dist;
+            along = cumulativeMeters[a] + t * length;
+        }
+        if (Double.isInfinite(best)) {
+            best = GeoMath.haversineMeters(lat, lon, vertex[0], vertex[1]);
+        }
+        return new double[] { along, Double.isNaN(best) ? 0.0 : best };
+    }
+
+    /** {@code speed * seconds} within [min, max]; {@code min} if the speed is unknown. */
+    private static double distanceForSpeed(float speedMps, double seconds, double min, double max) {
+        if (Float.isNaN(speedMps) || Float.isInfinite(speedMps) || speedMps < 0f) {
+            return min;
+        }
+        return Math.max(min, Math.min(max, speedMps * seconds));
+    }
+
+    /** A maneuver as it reads in the middle of a sentence: "Turn left" becomes "turn left". */
+    public static String followingActionText(String actionText, boolean japanese) {
+        if (japanese || actionText.length() == 0) {
+            return actionText;
+        }
+        return Character.toLowerCase(actionText.charAt(0)) + actionText.substring(1);
+    }
+
+    private static String spokenDistance(TextProvider tp, double distMeters, boolean japanese) {
+        // A voice reads "ft" and "mi" badly, so miles are spelled out.
+        return GeoMath.isImperial()
+                ? GeoMath.formatSpokenDistance(distMeters, japanese)
+                : tp.formatDistance(distMeters, japanese);
     }
 
     private static String buildSpokenPrompt(
@@ -471,11 +668,7 @@ public final class NavigationEngine {
         if (stage == 2) {
             return tp.promptNow(action, japanese);
         }
-        // A voice reads "ft" and "mi" badly, so miles are spelled out.
-        String distText = GeoMath.isImperial()
-                ? GeoMath.formatSpokenDistance(distMeters, japanese)
-                : tp.formatDistance(distMeters, japanese);
-        return tp.promptIn(distText, action, japanese);
+        return tp.promptIn(spokenDistance(tp, distMeters, japanese), action, japanese);
     }
 
     public static String localizeManeuver(TurnCue.Maneuver m, boolean japanese) {

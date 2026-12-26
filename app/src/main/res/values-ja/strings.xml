@@ -75,6 +75,9 @@
     <string name="nav_maneuver_start">出発</string>
     <string name="nav_prompt_now">まもなく%1$s</string>
     <string name="nav_prompt_in">%1$s先、%2$s</string>
+    <string name="nav_prompt_then">%1$s、その先すぐ%2$s</string>
+    <string name="nav_continue_for">この先 %1$s、道なりです</string>
+    <string name="nav_following">その先すぐ %1$s</string>
     <string name="nav_stop_confirm_title">ナビ案内中</string>
     <string name="nav_stop_confirm_msg">実行中のナビ案内を終了しますか？</string>
     <string name="nav_stop_confirm_stop">終了する</string>

@@ -2423,6 +2423,13 @@ public class MainActivity extends Activity implements SensorEventListener, Navig
                 formatEstimatedMinutes(update.remainingRouteMeters, navSession.getVehicleMode())));
         if (navSession.getEngine().getRoute() != null) {
             updateNavBanner(update.nextCue, update.distanceToNextCueMeters);
+            if (!update.offRoute && update.followingCue != null) {
+                String following = NavigationEngine.followingActionText(
+                        NavigationEngine.localizeManeuver(update.followingCue.getManeuver(), japanese), japanese);
+                // Put it first: the line is single and cut off at the end.
+                txtNavSecondary.setText(getString(R.string.nav_following, following)
+                        + " · " + txtNavSecondary.getText());
+            }
             if (update.offRoute) {
                 txtNavSecondary.setText(getString(R.string.nav_off_route,
                         GeoMath.formatDistance(update.offRouteMeters, japanese)));

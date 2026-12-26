@@ -75,6 +75,9 @@
     <string name="nav_maneuver_start">Start</string>
     <string name="nav_prompt_now">%1$s now</string>
     <string name="nav_prompt_in">In %1$s, %2$s</string>
+    <string name="nav_prompt_then">%1$s, then %2$s</string>
+    <string name="nav_continue_for">Continue for %1$s</string>
+    <string name="nav_following">Then %1$s</string>
     <string name="nav_stop_confirm_title">Navigation Active</string>
     <string name="nav_stop_confirm_msg">Stop active navigation?</string>
     <string name="nav_stop_confirm_stop">Stop</string>

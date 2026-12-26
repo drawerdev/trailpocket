@@ -105,10 +105,10 @@ Runs on Android 4.4, 5, 6, 7, 8, 9, 10 and later (KitKat, Lollipop, Marshmallow,
 | Vodafone VFD 200 | 5.1 | real phone | The maps of Shikoku and Kanto, fast zooming and moving, routes inside Tokyo (about 12 seconds from Tokyo station to Ikebukuro) | 2026-11 |
 | Vodafone VFD 200 | 5.1 | real phone | The prefecture map of Okinawa: import, coastline and islands, restaurant search, a 4.5 km route (about 10 seconds) | 2026-12 |
 | Kyocera KYT31 | 5.1 | real device | Map of Tokyo: moving fast, station and convenience store search, routes of 1.4 km and 19 km | 2026-12 |
-| Sony Xperia Z5 Compact (SO-02H) | 7.0 | real phone | Map of Tokyo: search and routes of 1.3 to 5 km. In English: search and routes in Washington, D.C., Berlin and Cyprus. Switching the language, track recording | 2026-12 |
+| Sony Xperia Z5 Compact (SO-02H) | 7.0 | real phone | Map of Tokyo: search and routes of 1.3 to 5 km. In English: search and routes in Washington, D.C., Berlin and Cyprus. Switching the language, track recording. Outdoors on an electric bicycle: GPS guidance by voice with the screen off, rerouting after leaving the route | 2026-12 |
 | Sony Xperia XZ2 | 15 (custom ROM) | real phone | Prefecture maps of Hokkaido, Tokyo, the Tokyo islands, Kanagawa and Okinawa: coastline, shop search, routes up to 18 km, and one or two neighbouring maps at once | 2026-12 |
 
-Not checked on a real phone yet: Android 4.4, 6, 8 to 14, and 16 and later. Guidance outdoors with GPS has not been checked either.
+Not checked on a real phone yet: Android 4.4, 6, 8 to 14, and 16 and later.
 
 ### Reports from users
 
@@ -233,10 +233,10 @@ Android 4.4・5・6・7・8・9・10 以降で動くように作っています�
 | Vodafone VFD 200 | 5.1 | 実機 | 四国と関東の地図、速いズームと移動、東京の中の経路（東京駅から池袋まで約 12 秒） | 2026-11 |
 | Vodafone VFD 200 | 5.1 | 実機 | 沖縄の県別の地図: 取り込み、海岸線と島の形、飲食店の検索、4.5 km の経路（約 10 秒） | 2026-12 |
 | 京セラ KYT31 | 5.1 | 実機 | 東京の地図: 速い移動、駅とコンビニの検索、1.4 km と 19 km の経路 | 2026-12 |
-| ソニー Xperia Z5 Compact（SO-02H） | 7.0 | 実機 | 東京の地図: 検索と 1.3〜5 km の経路。英語の表示: ワシントン D.C.・ベルリン・キプロスでの検索と経路。言語の切り替え、移動の記録 | 2026-12 |
+| ソニー Xperia Z5 Compact（SO-02H） | 7.0 | 実機 | 東京の地図: 検索と 1.3〜5 km の経路。英語の表示: ワシントン D.C.・ベルリン・キプロスでの検索と経路。言語の切り替え、移動の記録。屋外で電動自転車に乗り、画面を消して音声だけの GPS の案内、道を外れたときの引き直し | 2026-12 |
 | ソニー Xperia XZ2 | 15（カスタム ROM） | 実機 | 北海道・東京・東京の島・神奈川・沖縄の県別の地図: 海岸線、店の検索、18 km までの経路、隣り合う地図を 1 枚と 2 枚で使ったとき | 2026-12 |
 
-実機ではまだ確かめていないもの: Android 4.4・6・8〜14・16 以降。屋外で GPS を使った案内も、まだ確かめていません。
+実機ではまだ確かめていないもの: Android 4.4・6・8〜14・16 以降。
 
 ### 利用者の報告
 
