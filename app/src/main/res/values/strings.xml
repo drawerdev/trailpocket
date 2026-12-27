@@ -308,7 +308,7 @@
     <string name="settings_about_title">About</string>
     <string name="about_app_name_version_format">%1$s %2$s (%3$d)</string>
     <string name="about_by">by drawerdev</string>
-    <string name="about_tagline">Apps for old Android phones</string>
+    <string name="about_tagline">Apps for old Android phones — and new ones.</string>
     <string name="about_official_heading">Official download</string>
     <string name="about_official_site" translatable="false">drawerdev.github.io</string>
     <string name="about_official_qr_url" translatable="false">https://drawerdev.github.io/</string>

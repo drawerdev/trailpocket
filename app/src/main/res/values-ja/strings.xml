@@ -305,7 +305,7 @@
     <string name="settings_about_title">情報</string>
     <string name="about_app_name_version_format">%1$s %2$s（%3$d）</string>
     <string name="about_by">by drawerdev</string>
-    <string name="about_tagline">古い Android のためのアプリを作っています</string>
+    <string name="about_tagline">古い Android でも、新しい Android でも。軽いアプリを作っています。</string>
     <string name="about_official_heading">公式の入手先</string>
     <string name="about_official_warning">ここ以外から入れたものは、偽物の可能性があります。</string>
     <string name="about_app_heading">このアプリについて</string>
