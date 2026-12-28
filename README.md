@@ -37,7 +37,7 @@
 
 ## English
 
-TrailPocket is an offline map for walking and cycling, from Android 4.4 up.
+TrailPocket is an offline map for walking and cycling, on Android 4.4–17.
 Put a map file on the phone once, and the map, the search and the routes all work without a connection.
 It is written in plain Java with the standard Android View toolkit, and is made to stay light on old phones and small screens.
 
@@ -82,7 +82,7 @@ No maps are included. TrailPocket cannot download them itself, because it does n
 
 ### Designed for
 
-Runs on Android 4.4, 5, 6, 7, 8, 9, 10 and later (KitKat, Lollipop, Marshmallow, Nougat, Oreo, Pie and later). One APK.
+Runs on Android 4.4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 and 17 (KitKat, Lollipop, Marshmallow, Nougat, Oreo, Pie and later). One APK.
 
 | | |
 |---|---|
@@ -152,10 +152,9 @@ AI is used in development.
 
 ### Other apps by drawerdev
 
-- [Mataoto](https://github.com/drawerdev/mataoto) — Turn an old Android phone into a music player worth looking at. (Android 5.0+)
-- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — A light music player and home screen for old Android phones. (Android 2.1–14)
-- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old Android phones. (Android 2.1+)
-- [HauntChat](https://github.com/drawerdev/hauntchat) — AI chat for old Android phones. Start free, or bring your own key. (Android 2.3–17 / BlackBerry 10)
+- [Mataoto](https://github.com/drawerdev/mataoto) — A music player worth looking at. Turns an old phone into a dedicated player. (Android 5.0–17. For Android 2.1–4.4 or slow phones up to Android 14: [Mataoto Lite](https://github.com/drawerdev/mataotolite))
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old and new Android phones. (Android 2.1–17)
+- [HauntChat](https://github.com/drawerdev/hauntchat) — AI chat for old and new Android phones. Start free, or bring your own key. (Android 2.3–17, BlackBerry 10)
 
 See <https://drawerdev.github.io/> for the full list.
 
@@ -167,7 +166,7 @@ If you like the app, you can support drawerdev on [OFUSE](https://ofuse.me/drawe
 
 ## 日本語
 
-TrailPocket（トレイルポケット）は、散歩と自転車のための、通信しない地図です。Android 4.4 から動きます。
+TrailPocket（トレイルポケット）は、散歩と自転車のための、通信しない地図です。Android 4.4〜17 で使えます。
 地図のファイルを一度入れれば、地図・検索・道案内のどれも、電波の無い所で使えます。
 Java と Android の標準の部品（View）で書いていて、古い端末や小さい画面でも軽く動くように作っています。
 
@@ -212,7 +211,7 @@ Android 4.x では、PC や別のスマホで APK を保存してから、端末
 
 ### 設計の対象
 
-Android 4.4・5・6・7・8・9・10 以降で動くように作っています（KitKat・Lollipop・Marshmallow・Nougat・Oreo・Pie 以降）。APK は 1 本です。
+Android 4.4・5・6・7・8・9・10・11・12・13・14・15・16・17 で動くように作っています（KitKat・Lollipop・Marshmallow・Nougat・Oreo・Pie 以降）。APK は 1 本です。
 
 | | |
 |---|---|
@@ -281,10 +280,9 @@ GPL-3.0-or-later。[LICENSE](LICENSE) と [NOTICE](NOTICE) を見てください
 
 ### drawerdev のほかのアプリ
 
-- [Mataoto](https://github.com/drawerdev/mataoto) — 古い Android を、眺めて楽しい音楽専用機に。（Android 5.0+）
-- [Mataoto Lite](https://github.com/drawerdev/mataotolite) — 古い Android のための、ホーム画面にもなる軽い音楽プレイヤー。（Android 2.1–14）
-- [Kurakagi](https://github.com/drawerdev/kurakagi) — 古い Android のための、通信しない 2 段階認証（TOTP）。（Android 2.1+）
-- [HauntChat](https://github.com/drawerdev/hauntchat) — 古い Android で使える AI チャット。無料で始められます。自分のキーも使えます。（Android 2.3–17 / BlackBerry 10）
+- [Mataoto](https://github.com/drawerdev/mataoto) — 眺めて楽しい音楽プレイヤー。古いスマホを音楽専用機に。（Android 5.0〜17。4.4 以前か、動作が重い 14 までの端末は [Mataoto Lite](https://github.com/drawerdev/mataotolite)）
+- [Kurakagi](https://github.com/drawerdev/kurakagi) — 通信しない 2 段階認証（TOTP）。古い端末でも、新しい端末でも。（Android 2.1〜17）
+- [HauntChat](https://github.com/drawerdev/hauntchat) — 古い端末でも、新しい端末でも使える AI チャット。無料で始められます。自分のキーも使えます。（Android 2.3〜17、BlackBerry 10）
 
 一覧は <https://drawerdev.github.io/> にあります。
 
