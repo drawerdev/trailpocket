@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong>Free · No ads · No network access · Android 4.4–17 · 0.7 MB · GPL-3.0-or-later</strong>
+  <strong>Free · No ads · No network access · Android 4.4–17 · 0.7 MB · Works without Google Play services · GPL-3.0-or-later</strong>
 </p>
 
 <p align="center">
@@ -47,6 +47,7 @@ It is written in plain Java with the standard Android View toolkit, and is made 
 - Records tracks and saves places as GPX.
 - No GPS signal? Set "I am here" by hand on the map.
 - No ads, no tracking. No network use at all (no INTERNET permission). Your location never leaves the phone.
+- Works without Google: no Google Play, Google Play services or Google account needed. Voice guidance uses the phone's own text-to-speech engine.
 - English and Japanese, following the phone's language; you can also choose one in Settings.
 - Place names follow the phone's language where the map has them; on phones set to a Latin-script language, English names stand in for names in other scripts. Search finds both the shown and the original name.
 - Distances in kilometres or miles (automatic by the phone's country, or your choice).
@@ -155,6 +156,7 @@ AI is used in development.
 - [Mataoto](https://github.com/drawerdev/mataoto) — A music player worth looking at. Turns an old phone into a dedicated player. (Android 5.0–17. For Android 2.1–4.4 or slow phones up to Android 14: [Mataoto Lite](https://github.com/drawerdev/mataotolite))
 - [Kurakagi](https://github.com/drawerdev/kurakagi) — An offline two-factor authenticator (TOTP) for old and new Android phones. (Android 2.1–17)
 - [HauntChat](https://github.com/drawerdev/hauntchat) — AI chat for old and new Android phones. Start free, or bring your own key. (Android 2.3–17, BlackBerry 10)
+- [PocketHop](https://github.com/drawerdev/pockethop) — iPhone, PC, BlackBerry 10, Windows Phone: connect them all to one Android phone. (Android 2.3–17, BlackBerry 10)
 
 See <https://drawerdev.github.io/> for the full list.
 
@@ -176,6 +178,7 @@ Java と Android の標準の部品（View）で書いていて、古い端末�
 - 移動の記録と、場所の保存（GPX）。
 - GPS が入らないときは、地図の上で「ここにいる」を手で決められます。
 - 広告・追跡なし。通信もしません（INTERNET の権限なし）。位置は端末の外へ出ません。
+- Google が無くても動きます。Google Play も、Google Play 開発者サービスも、Google アカウントも要りません。音声の案内には、端末に入っている読み上げの機能を使います。
 - 英語と日本語。端末の言語で決まり、設定で選ぶこともできます。
 - 地名は、地図にあれば端末の言語で出ます。ラテン文字の言語の端末では、ほかの文字の地名を英語の名前で出します。検索は、表示する名前と元の名前のどちらでも当たります。
 - 距離は km かマイル（端末の国で自動。設定で選べます）。
@@ -283,6 +286,7 @@ GPL-3.0-or-later。[LICENSE](LICENSE) と [NOTICE](NOTICE) を見てください
 - [Mataoto](https://github.com/drawerdev/mataoto) — 眺めて楽しい音楽プレイヤー。古いスマホを音楽専用機に。（Android 5.0〜17。4.4 以前か、動作が重い 14 までの端末は [Mataoto Lite](https://github.com/drawerdev/mataotolite)）
 - [Kurakagi](https://github.com/drawerdev/kurakagi) — 通信しない 2 段階認証（TOTP）。古い端末でも、新しい端末でも。（Android 2.1〜17）
 - [HauntChat](https://github.com/drawerdev/hauntchat) — 古い端末でも、新しい端末でも使える AI チャット。無料で始められます。自分のキーも使えます。（Android 2.3〜17、BlackBerry 10）
+- [PocketHop](https://github.com/drawerdev/pockethop) — iPhone も PC も、BlackBerry 10 も Windows Phone も、Android 1 台につながる。（Android 2.3〜17、BlackBerry 10）
 
 一覧は <https://drawerdev.github.io/> にあります。
 
